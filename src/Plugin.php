@@ -34,6 +34,7 @@ final class Plugin {
 		self::$booted = true;
 
 		add_action( 'admin_init', array( self::class, 'check_version' ) );
+		Handler::register();
 
 		/**
 		 * Fires once the plugin has booted.

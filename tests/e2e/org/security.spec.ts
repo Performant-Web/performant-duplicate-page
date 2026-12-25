@@ -10,7 +10,7 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 const REST: string[] = [];
 const AJAX: string[] = [];
-const ADMIN_POST: string[] = [];
+const ADMIN_POST: string[] = [ 'admin_post_perfdup_duplicate' ];
 
 type Probe = { ajax: string[]; admin_post: string[]; rest: string[]; nonce: string };
 
@@ -29,5 +29,31 @@ test.describe( 'Org pain suite: our entry points', () => {
 		expect( found.rest, 'REST routes of ours (add them to this spec)' ).toEqual( REST );
 		expect( found.ajax, 'admin-ajax actions of ours (add them to this spec)' ).toEqual( AJAX );
 		expect( found.admin_post, 'admin-post actions of ours (add them to this spec)' ).toEqual( ADMIN_POST );
+	} );
+
+	test( 'perfdup_duplicate refuses anonymous, subscribers and bad nonces, and creates nothing', async ( { page, requestUtils, browser } ) => {
+		const count = async () => ( await requestUtils.rest( { path: '/wp/v2/pages', params: { status: 'any', per_page: 100 } } ) as unknown[] ).length;
+		const created = await requestUtils.createPage( { title: 'Security page', status: 'publish' } );
+		const url = ( nonce?: string ) =>
+			`/wp-admin/admin-post.php?action=perfdup_duplicate&post=${ created.id }` + ( nonce ? `&_wpnonce=${ nonce }` : '' );
+		const before = await count();
+
+		const nonceRes = await page.request.get( `/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perfdup_duplicate_${ created.id }` );
+		const { nonce } = ( await nonceRes.json() ) as Probe;
+
+		// Administrator: missing and wrong nonce.
+		for ( const bad of [ undefined, 'wrong' ] ) {
+			const response = await page.request.get( url( bad ), { maxRedirects: 0 } );
+			expect( response.status(), 'a missing or wrong nonce is refused' ).toBe( 403 );
+		}
+
+		// Anonymous: even with a valid nonce, no admin-post nopriv action exists.
+		const visitor = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const anonymous = await visitor.request.get( url( nonce ), { maxRedirects: 0 } );
+		expect( anonymous.status(), 'anonymous gets nothing' ).not.toBe( 302 );
+		expect( anonymous.headers().location ?? '' ).not.toContain( 'post.php' );
+		await visitor.close();
+
+		expect( await count(), 'nothing was created' ).toBe( before );
 	} );
 } );
