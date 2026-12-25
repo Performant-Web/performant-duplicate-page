@@ -35,6 +35,10 @@ final class Plugin {
 
 		add_action( 'admin_init', array( self::class, 'check_version' ) );
 		Handler::register();
+		// Product rules exist only when WooCommerce is active; without it, products are plain posts (SPEC §9).
+		if ( class_exists( 'WooCommerce' ) ) {
+			ProductRules::register();
+		}
 		// The row link is needed on the posts list screens only: edit.php, for every type (SPEC §9).
 		add_action( 'load-edit.php', array( RowAction::class, 'register' ) );
 		// The editor entry is needed on the post editor screens only: post.php and post-new.php (SPEC §9).
