@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall. Nothing is stored yet; each component that stores data adds its cleanup here (SPEC §14).
+ * Uninstall: deletes the version option on every site; copies stay (SPEC §14).
  *
  * @package Performant\DuplicatePage
  */
@@ -10,3 +10,15 @@
 if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
+
+require_once __DIR__ . '/src/Requirements.php';
+
+// The classes below use PHP 8 syntax. Below the requirements the plugin never ran, so there is nothing to delete.
+if ( ! Performant\DuplicatePage\Requirements::are_met( PHP_VERSION, get_bloginfo( 'version' ) ) ) {
+	return;
+}
+
+require_once __DIR__ . '/src/Plugin.php';
+require_once __DIR__ . '/src/Uninstall.php';
+
+Performant\DuplicatePage\Uninstall::run();
