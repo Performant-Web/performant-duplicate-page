@@ -1,5 +1,6 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { securityProbe } from '../utils/debug-log';
+import { submitLoginForm } from '../utils/login';
 import { setPluginStatus } from '../utils/main-flow';
 
 // Org pain suite, security (QUALITY §3, SPEC §13): every entry point of ours refuses anonymous users,
@@ -32,14 +33,24 @@ test.describe( 'Org pain suite: our entry points', () => {
 	} );
 
 	test( 'perfdup_duplicate refuses anonymous, subscribers and bad nonces, and creates nothing', async ( { page, requestUtils, browser } ) => {
-		const count = async () => ( await requestUtils.rest( { path: '/wp/v2/pages', params: { status: 'any', per_page: 100 } } ) as unknown[] ).length;
+		// The newest page id, whatever the site's size: a copy would take a higher one.
+		const newest = async () => {
+			const pages = ( await requestUtils.rest( {
+				path: '/wp/v2/pages',
+				params: { status: 'any', per_page: 1, orderby: 'id', order: 'desc', _fields: 'id' },
+			} ) ) as { id: number }[];
+			return pages[ 0 ]?.id;
+		};
 		const created = await requestUtils.createPage( { title: 'Security page', status: 'publish' } );
 		const url = ( nonce?: string ) =>
 			`/wp-admin/admin-post.php?action=perfdup_duplicate&post=${ created.id }` + ( nonce ? `&_wpnonce=${ nonce }` : '' );
-		const before = await count();
+		const before = await newest();
 
-		const nonceRes = await page.request.get( `/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perfdup_duplicate_${ created.id }` );
-		const { nonce } = ( await nonceRes.json() ) as Probe;
+		const nonceFor = async ( request: typeof page.request ) => {
+			const res = await request.get( `/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=perfdup_duplicate_${ created.id }` );
+			return ( ( await res.json() ) as Probe ).nonce;
+		};
+		const nonce = await nonceFor( page.request );
 
 		// Administrator: missing and wrong nonce.
 		for ( const bad of [ undefined, 'wrong' ] ) {
@@ -47,13 +58,32 @@ test.describe( 'Org pain suite: our entry points', () => {
 			expect( response.status(), 'a missing or wrong nonce is refused' ).toBe( 403 );
 		}
 
-		// Anonymous: even with a valid nonce, no admin-post nopriv action exists.
+		// Subscriber: their own valid nonce, but they cannot edit the page.
+		const subscriber = await requestUtils.createUser( {
+			username: 'perfdup-subscriber',
+			email: 'perfdup-subscriber@example.com',
+			password: 'perfdup-subscriber-pass',
+			roles: [ 'subscriber' ],
+		} );
+		const subscriberContext = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		try {
+			const subscriberPage = await subscriberContext.newPage();
+			await submitLoginForm( subscriberPage, 'perfdup-subscriber', 'perfdup-subscriber-pass' );
+			const ownNonce = await nonceFor( subscriberContext.request );
+			expect( ownNonce, 'the subscriber has a nonce of their own' ).not.toBe( '' );
+			const refused = await subscriberContext.request.get( url( ownNonce ), { maxRedirects: 0 } );
+			expect( refused.status(), 'a subscriber with a valid nonce is refused' ).toBe( 403 );
+		} finally {
+			await subscriberContext.close();
+			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/users/${ subscriber.id }`, params: { force: true, reassign: 1 } } );
+		}
+
+		// Anonymous: core's admin-post.php answers 400 when no admin_post_nopriv_<action> hook exists.
 		const visitor = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
 		const anonymous = await visitor.request.get( url( nonce ), { maxRedirects: 0 } );
-		expect( anonymous.status(), 'anonymous gets nothing' ).not.toBe( 302 );
-		expect( anonymous.headers().location ?? '' ).not.toContain( 'post.php' );
+		expect( anonymous.status(), 'anonymous gets a bad request' ).toBe( 400 );
 		await visitor.close();
 
-		expect( await count(), 'nothing was created' ).toBe( before );
+		expect( await newest(), 'nothing was created' ).toBe( before );
 	} );
 } );
