@@ -48,12 +48,24 @@ test.describe( 'Duplicate from the block editor', () => {
 		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
 	} );
 
-	test( 'the Options menu entry opens a new draft titled "<title> (Copy)"', async ( { admin, editor, page, requestUtils } ) => {
+	test( 'the Options menu entry copies the saved post, not unsaved editor edits', async ( {
+		admin,
+		editor,
+		page,
+		requestUtils,
+	} ) => {
 		const title = `Editor duplicate spec ${ Date.now() }`;
 		const original = await requestUtils.createPost( { title, content: 'Original.', status: 'publish' } );
 
 		await admin.editPost( original.id );
 		await editor.setPreferences( 'core/edit-post', { welcomeGuide: false, fullscreenMode: false } );
+		// An unsaved edit: the copy must carry the saved title, not this one (SPEC §8 F2).
+		await editor.canvas.locator( 'h1.editor-post-title' ).click();
+		await page.keyboard.press( 'End' );
+		await page.keyboard.type( ' edited' );
+		await expect( editor.canvas.locator( 'h1.editor-post-title' ) ).toContainText( 'edited' );
+		// Navigating away with unsaved changes shows WordPress's own "leave site?" prompt; accept it.
+		page.once( 'dialog', ( dialog ) => dialog.accept() );
 		await page.getByRole( 'button', { name: 'Options' } ).click();
 		// WordPress 7.2 lists plugin entries in the menu's "Panels" submenu; earlier versions list them directly.
 		const entry = page.getByRole( 'menuitem', { name: 'Duplicate', exact: true } );
@@ -70,5 +82,9 @@ test.describe( 'Duplicate from the block editor', () => {
 		const copy = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ copyId }?context=edit` } );
 		expect( copy.status ).toBe( 'draft' );
 		expect( copy.title.raw ).toBe( `${ title } (Copy)` );
+		expect( copy.content.raw ).toContain( 'Original.' );
+
+		const kept = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ original.id }?context=edit` } );
+		expect( kept.title.raw ).toBe( title );
 	} );
 } );
