@@ -15,6 +15,26 @@ use WP_UnitTestCase;
  */
 class CopierTest extends WP_UnitTestCase {
 
+	const PLAIN_TYPE = 'perfdup_plain';
+
+	public function set_up() {
+		parent::set_up();
+		// A public type with a list screen but no editor support: its posts have a title only.
+		register_post_type(
+			self::PLAIN_TYPE,
+			array(
+				'public'   => true,
+				'show_ui'  => true,
+				'supports' => array( 'title' ),
+			)
+		);
+	}
+
+	public function tear_down() {
+		unregister_post_type( self::PLAIN_TYPE );
+		parent::tear_down();
+	}
+
 	private function copy( int $id ) {
 		return Copier::copy( get_post( $id ) );
 	}
@@ -130,6 +150,35 @@ class CopierTest extends WP_UnitTestCase {
 		$this->assertSame( 'perfdup_copy_failed', $result->get_error_code() );
 		$after = count( get_posts( $args ) );
 		$this->assertSame( $before, $after );
+	}
+
+	public function test_featured_image_stays_the_same_attachment() {
+		$id         = self::factory()->post->create();
+		$attachment = self::factory()->attachment->create_object( 'image.jpg', 0, array( 'post_mime_type' => 'image/jpeg' ) );
+		set_post_thumbnail( $id, $attachment );
+		$before = (int) wp_count_posts( 'attachment' )->inherit;
+
+		$copy = $this->copy( $id );
+
+		$this->assertSame( $attachment, get_post_thumbnail_id( $copy ) );
+		$this->assertSame( $before, (int) wp_count_posts( 'attachment' )->inherit );
+	}
+
+	public function test_type_without_editor_support_copies_as_a_draft() {
+		$id   = self::factory()->post->create(
+			array(
+				'post_type'    => self::PLAIN_TYPE,
+				'post_status'  => 'publish',
+				'post_title'   => 'Plain',
+				'post_content' => '',
+			)
+		);
+		$copy = get_post( $this->copy( $id ) );
+
+		$this->assertSame( self::PLAIN_TYPE, $copy->post_type );
+		$this->assertSame( 'draft', $copy->post_status );
+		$this->assertSame( 'Plain (Copy)', $copy->post_title );
+		$this->assertSame( '', $copy->post_content );
 	}
 
 	public function test_query_budget() {
