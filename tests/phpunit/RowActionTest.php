@@ -84,6 +84,28 @@ class RowActionTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( RowAction::KEY, $this->row_actions( $other, $author ) );
 	}
 
+	public function test_editor_sees_the_link_on_a_type_without_editor_support() {
+		register_post_type(
+			'perfdup_plain',
+			array(
+				'public'   => true,
+				'show_ui'  => true,
+				'supports' => array( 'title' ),
+			)
+		);
+		$post = self::factory()->post->create_and_get(
+			array(
+				'post_type'   => 'perfdup_plain',
+				'post_status' => 'publish',
+			)
+		);
+
+		$actions = $this->row_actions( $post, $this->editor() );
+		unregister_post_type( 'perfdup_plain' );
+
+		$this->assertArrayHasKey( RowAction::KEY, $actions );
+	}
+
 	public function test_no_link_on_a_trashed_post() {
 		$post = self::factory()->post->create_and_get( array( 'post_status' => 'trash' ) );
 		$this->assertArrayNotHasKey( RowAction::KEY, $this->row_actions( $post, $this->editor() ) );
