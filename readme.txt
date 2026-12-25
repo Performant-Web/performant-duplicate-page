@@ -17,4 +17,5 @@ Performant Duplicate Page is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Adds a "Duplicate" link under each row of the Posts, Pages and custom post type lists, for the posts the user may copy. It opens the copy's editor on a new draft.
 * Stores its version (`perfdup_version`, not autoloaded) on activation and corrects it on upgrade. It is the only option the plugin stores. Nothing loads on the front end and no notices are shown.
