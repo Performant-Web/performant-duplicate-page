@@ -1,12 +1,37 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
 const PLUGIN = 'performant-duplicate-page/performant-duplicate-page';
+
+// Fixed titles keep the fixture deterministic (QUALITY §8.1 item 4). Rows and copies are found by id, never by title;
+// the titles are only used by the leftover check after each test.
+const PAGE_TITLE = 'Duplicate spec original';
+const POST_TITLE = 'Editor duplicate spec original';
+
+// Deletes what a test made, by id (not deleteAllPages), so other specs' fixtures are untouched. Then checks that
+// no page or post with the fixed title is left, in any status.
+async function cleanUp( requestUtils: RequestUtils, made: string[], type: 'pages' | 'posts', title: string ) {
+	for ( const path of made.splice( 0 ) ) {
+		await requestUtils.rest( { method: 'DELETE', path, params: { force: true } } );
+	}
+	const left = await requestUtils.rest( {
+		method: 'GET',
+		path: `/wp/v2/${ type }?search=${ encodeURIComponent( title ) }&status=any&per_page=100`,
+	} );
+	expect( left ).toHaveLength( 0 );
+}
 
 // F1, the main flow: Pages → hover a published page → Duplicate → the editor opens on a new draft, and the
 // original stays published (SPEC §8 F1).
 test.describe( 'Duplicate from the pages list', () => {
+	const made: string[] = [];
+
 	test.beforeEach( async ( { requestUtils } ) => {
 		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+	} );
+
+	test.afterEach( async ( { requestUtils } ) => {
+		await cleanUp( requestUtils, made, 'pages', PAGE_TITLE );
 	} );
 
 	test( 'opens the editor on a draft titled "<title> (Copy)" and leaves the original published', async ( {
@@ -14,8 +39,8 @@ test.describe( 'Duplicate from the pages list', () => {
 		page,
 		requestUtils,
 	} ) => {
-		const title = `Duplicate spec ${ Date.now() }`;
-		const original = await requestUtils.createPage( { title, content: 'Original.', status: 'publish' } );
+		const original = await requestUtils.createPage( { title: PAGE_TITLE, content: 'Original.', status: 'publish' } );
+		made.push( `/wp/v2/pages/${ original.id }` );
 
 		await admin.visitAdminPage( 'edit.php?post_type=page' );
 		const row = page.locator( `#post-${ original.id }` );
@@ -27,12 +52,13 @@ test.describe( 'Duplicate from the pages list', () => {
 		await expect( page.locator( '#editor' ) ).toBeVisible();
 
 		const copyId = Number( new URL( page.url() ).searchParams.get( 'post' ) );
+		made.push( `/wp/v2/pages/${ copyId }` );
 		const copy = await requestUtils.rest( {
 			method: 'GET',
 			path: `/wp/v2/pages/${ copyId }?context=edit`,
 		} );
 		expect( copy.status ).toBe( 'draft' );
-		expect( copy.title.raw ).toBe( `${ title } (Copy)` );
+		expect( copy.title.raw ).toBe( `${ PAGE_TITLE } (Copy)` );
 
 		const kept = await requestUtils.rest( {
 			method: 'GET',
@@ -44,8 +70,14 @@ test.describe( 'Duplicate from the pages list', () => {
 
 // F2: block editor → Options menu → Duplicate → the editor opens on a new draft (SPEC §8 F2).
 test.describe( 'Duplicate from the block editor', () => {
+	const made: string[] = [];
+
 	test.beforeEach( async ( { requestUtils } ) => {
 		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+	} );
+
+	test.afterEach( async ( { requestUtils } ) => {
+		await cleanUp( requestUtils, made, 'posts', POST_TITLE );
 	} );
 
 	test( 'the Options menu entry copies the saved post, not unsaved editor edits', async ( {
@@ -54,8 +86,8 @@ test.describe( 'Duplicate from the block editor', () => {
 		page,
 		requestUtils,
 	} ) => {
-		const title = `Editor duplicate spec ${ Date.now() }`;
-		const original = await requestUtils.createPost( { title, content: 'Original.', status: 'publish' } );
+		const original = await requestUtils.createPost( { title: POST_TITLE, content: 'Original.', status: 'publish' } );
+		made.push( `/wp/v2/posts/${ original.id }` );
 
 		await admin.editPost( original.id );
 		await editor.setPreferences( 'core/edit-post', { welcomeGuide: false, fullscreenMode: false } );
@@ -78,13 +110,14 @@ test.describe( 'Duplicate from the block editor', () => {
 		await expect( page ).toHaveURL( /post\.php\?post=\d+&action=edit/ );
 		const copyId = Number( new URL( page.url() ).searchParams.get( 'post' ) );
 		expect( copyId ).not.toBe( original.id );
+		made.push( `/wp/v2/posts/${ copyId }` );
 
 		const copy = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ copyId }?context=edit` } );
 		expect( copy.status ).toBe( 'draft' );
-		expect( copy.title.raw ).toBe( `${ title } (Copy)` );
+		expect( copy.title.raw ).toBe( `${ POST_TITLE } (Copy)` );
 		expect( copy.content.raw ).toContain( 'Original.' );
 
 		const kept = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ original.id }?context=edit` } );
-		expect( kept.title.raw ).toBe( title );
+		expect( kept.title.raw ).toBe( POST_TITLE );
 	} );
 } );
