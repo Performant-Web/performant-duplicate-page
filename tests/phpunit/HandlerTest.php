@@ -7,6 +7,8 @@
 
 namespace Performant\DuplicatePage\Tests;
 
+require_once __DIR__ . '/PluginCallbacks.php';
+
 use Performant\DuplicatePage\Handler;
 use WP_UnitTestCase;
 use WPDieException;
@@ -15,6 +17,15 @@ use WPDieException;
  * Covers Handler::handle and Handler::url.
  */
 class HandlerTest extends WP_UnitTestCase {
+
+	use PluginCallbacks;
+
+	/**
+	 * The message of the last wp_die call, as the die handler saw it.
+	 *
+	 * @var string
+	 */
+	private string $die_message = '';
 
 	private function count_posts(): int {
 		global $wpdb;
@@ -61,7 +72,8 @@ class HandlerTest extends WP_UnitTestCase {
 	 * A wp_die handler that throws, carrying the response code.
 	 */
 	public function die_handler() {
-		return static function ( $message, $title, $args ) {
+		return function ( $message, $title, $args ) {
+			$this->die_message = (string) $message;
 			throw new WPDieException( 'die', (int) ( $args['response'] ?? 500 ) );
 		};
 	}
@@ -138,6 +150,44 @@ class HandlerTest extends WP_UnitTestCase {
 		);
 		$this->assertCount( 1, $drafts );
 		$this->assertSame( get_edit_post_link( $drafts[0]->ID, 'raw' ), $location );
+	}
+
+	public function test_insert_failure_shows_500_and_leaves_no_post() {
+		$id = self::factory()->post->create();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		add_filter( 'wp_insert_post_empty_content', '__return_true' );
+		$before = $this->count_posts();
+
+		$this->assertSame( 500, $this->run_handler( $this->args( $id, wp_create_nonce( 'perfdup_duplicate_' . $id ) ) ) );
+
+		$this->assertSame( $before, $this->count_posts() );
+	}
+
+	public function test_meta_failure_shows_500_copy_error_and_leaves_no_post() {
+		$id = self::factory()->post->create();
+		update_post_meta( $id, 'k', 'v' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		add_filter( 'add_post_metadata', '__return_false' );
+		$before = $this->count_posts();
+
+		$this->assertSame( 500, $this->run_handler( $this->args( $id, wp_create_nonce( 'perfdup_duplicate_' . $id ) ) ) );
+
+		$this->assertSame( 'The copy could not be created.', $this->die_message );
+		$this->assertSame( $before, $this->count_posts() );
+	}
+
+	public function test_successful_copy_adds_no_notice_and_writes_no_rewrite_rules() {
+		$id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$rewrites_before = did_action( 'update_option_rewrite_rules' );
+
+		$location = $this->run_handler( $this->args( $id, wp_create_nonce( 'perfdup_duplicate_' . $id ) ) );
+
+		$this->assertIsString( $location );
+		$this->assertSame( $rewrites_before, did_action( 'update_option_rewrite_rules' ) );
+		foreach ( array( 'admin_notices', 'network_admin_notices', 'all_admin_notices' ) as $hook ) {
+			$this->assertSame( array(), $this->plugin_callbacks_on( $hook ), $hook );
+		}
 	}
 
 	public function test_url_carries_action_post_and_nonce() {
