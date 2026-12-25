@@ -1,0 +1,162 @@
+<?php
+/**
+ * Copier behaviour (SPEC §8 F1, F3, F6).
+ *
+ * @package Performant\DuplicatePage
+ */
+
+namespace Performant\DuplicatePage\Tests;
+
+use Performant\DuplicatePage\Copier;
+use WP_UnitTestCase;
+
+/**
+ * Covers Copier::copy.
+ */
+class CopierTest extends WP_UnitTestCase {
+
+	private function copy( int $id ) {
+		return Copier::copy( get_post( $id ) );
+	}
+
+	public function test_page_copy_fields() {
+		$user   = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$parent = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		$id     = self::factory()->post->create(
+			array(
+				'post_type'      => 'page',
+				'post_title'     => 'About',
+				'post_parent'    => $parent,
+				'menu_order'     => 7,
+				'post_content'   => 'Body',
+				'post_excerpt'   => 'Short',
+				'comment_status' => 'closed',
+				'ping_status'    => 'closed',
+			)
+		);
+		update_post_meta( $id, '_wp_page_template', 'wide.php' );
+		wp_set_current_user( $user );
+
+		$copy = $this->copy( $id );
+		$post = get_post( $copy );
+
+		$this->assertSame( 'page', $post->post_type );
+		$this->assertSame( 'draft', $post->post_status );
+		$this->assertSame( 'About (Copy)', $post->post_title );
+		$this->assertSame( $parent, (int) $post->post_parent );
+		$this->assertSame( 7, (int) $post->menu_order );
+		$this->assertSame( 'Body', $post->post_content );
+		$this->assertSame( 'Short', $post->post_excerpt );
+		$this->assertSame( 'closed', $post->comment_status );
+		$this->assertSame( 'closed', $post->ping_status );
+		$this->assertSame( 'wide.php', get_post_meta( $copy, '_wp_page_template', true ) );
+		$this->assertSame( $user, (int) $post->post_author );
+	}
+
+	public function test_non_published_originals_give_undated_drafts() {
+		foreach ( array( 'future', 'private', 'pending' ) as $status ) {
+			$args = array( 'post_status' => $status );
+			if ( 'future' === $status ) {
+				$args['post_date'] = gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS );
+			}
+			$post = get_post( $this->copy( self::factory()->post->create( $args ) ) );
+			$this->assertSame( 'draft', $post->post_status, $status );
+			$this->assertSame( '0000-00-00 00:00:00', $post->post_date_gmt, $status );
+		}
+	}
+
+	public function test_slugs_count_up() {
+		$id = self::factory()->post->create(
+			array(
+				'post_title' => 'Hello',
+				'post_name'  => 'hello',
+			)
+		);
+		$this->assertSame( 'hello-2', get_post( $this->copy( $id ) )->post_name );
+		$this->assertSame( 'hello-3', get_post( $this->copy( $id ) )->post_name );
+	}
+
+	public function test_title_with_quotes_and_emoji_survives() {
+		$title = 'It\'s "quoted" \\ 🎉';
+		$id    = self::factory()->post->create( array( 'post_title' => wp_slash( $title ) ) );
+		$this->assertSame( $title . ' (Copy)', get_post( $this->copy( $id ) )->post_title );
+	}
+
+	public function test_empty_post_copies() {
+		$id = self::factory()->post->create(
+			array(
+				'post_title'   => '',
+				'post_content' => '',
+			)
+		);
+		$this->assertIsInt( $this->copy( $id ) );
+	}
+
+	public function test_filters_and_action() {
+		$id    = self::factory()->post->create();
+		$calls = array();
+		add_filter( 'perfdup_copy_title', fn() => 'Custom' );
+		add_action(
+			'perfdup_post_copied',
+			function ( $copied, $orig ) use ( &$calls ) {
+				$calls[] = array( $copied, $orig );
+			},
+			10,
+			2
+		);
+
+		$new = $this->copy( $id );
+
+		$this->assertSame( 'Custom', get_post( $new )->post_title );
+		$this->assertSame( array( array( $new, $id ) ), $calls );
+	}
+
+	public function test_meta_failure_rolls_back() {
+		$id = self::factory()->post->create();
+		update_post_meta( $id, 'k', 'v' );
+		$args   = array(
+			'post_type'   => 'post',
+			'post_status' => 'any',
+			'numberposts' => -1,
+			'fields'      => 'ids',
+		);
+		$before = count( get_posts( $args ) );
+		add_filter( 'add_post_metadata', '__return_false' );
+
+		$result = $this->copy( $id );
+
+		remove_filter( 'add_post_metadata', '__return_false' );
+		$this->assertWPError( $result );
+		$this->assertSame( 'perfdup_copy_failed', $result->get_error_code() );
+		$after = count( get_posts( $args ) );
+		$this->assertSame( $before, $after );
+	}
+
+	public function test_query_budget() {
+		global $wpdb;
+		$id = self::factory()->post->create();
+		for ( $i = 0; $i < 100; $i++ ) {
+			add_post_meta( $id, 'key_' . $i, 'v' );
+		}
+		wp_set_object_terms( $id, self::factory()->tag->create_many( 5 ), 'post_tag' );
+
+		$writes = 0;
+		$reads  = array();
+		$count  = function ( $sql ) use ( &$writes, &$reads, $wpdb ) {
+			// Reads of the term tables are part of WordPress's term write path, so they count with the term writes.
+			if ( preg_match( '/^\s*(INSERT|UPDATE|DELETE)\s/i', $sql ) || false !== strpos( $sql, $wpdb->terms ) || false !== strpos( $sql, $wpdb->term_relationships ) || false !== strpos( $sql, $wpdb->term_taxonomy ) ) {
+				++$writes;
+			} else {
+				$reads[] = $sql;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
+		$start = $wpdb->num_queries;
+		$this->copy( $id );
+		$total = $wpdb->num_queries - $start;
+		remove_filter( 'query', $count );
+
+		$this->assertLessThanOrEqual( 20, $total - $writes, implode( "\n", $reads ) );
+	}
+}
