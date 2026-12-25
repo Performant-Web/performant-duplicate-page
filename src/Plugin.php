@@ -37,6 +37,9 @@ final class Plugin {
 		Handler::register();
 		// The row link is needed on the posts list screens only: edit.php, for every type (SPEC §9).
 		add_action( 'load-edit.php', array( RowAction::class, 'register' ) );
+		// The editor entry is needed on the post editor screens only: post.php and post-new.php (SPEC §9).
+		add_action( 'load-post.php', array( EditorMenu::class, 'register' ) );
+		add_action( 'load-post-new.php', array( EditorMenu::class, 'register' ) );
 
 		/**
 		 * Fires once the plugin has booted.

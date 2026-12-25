@@ -41,3 +41,34 @@ test.describe( 'Duplicate from the pages list', () => {
 		expect( kept.status ).toBe( 'publish' );
 	} );
 } );
+
+// F2: block editor → Options menu → Duplicate → the editor opens on a new draft (SPEC §8 F2).
+test.describe( 'Duplicate from the block editor', () => {
+	test.beforeEach( async ( { requestUtils } ) => {
+		await requestUtils.rest( { method: 'PUT', path: `/wp/v2/plugins/${ PLUGIN }`, data: { status: 'active' } } );
+	} );
+
+	test( 'the Options menu entry opens a new draft titled "<title> (Copy)"', async ( { admin, editor, page, requestUtils } ) => {
+		const title = `Editor duplicate spec ${ Date.now() }`;
+		const original = await requestUtils.createPost( { title, content: 'Original.', status: 'publish' } );
+
+		await admin.editPost( original.id );
+		await editor.setPreferences( 'core/edit-post', { welcomeGuide: false, fullscreenMode: false } );
+		await page.getByRole( 'button', { name: 'Options' } ).click();
+		// WordPress 7.2 lists plugin entries in the menu's "Panels" submenu; earlier versions list them directly.
+		const entry = page.getByRole( 'menuitem', { name: 'Duplicate', exact: true } );
+		const panels = page.getByRole( 'menuitem', { name: 'Panels', exact: true } );
+		if ( await panels.isVisible() ) {
+			await panels.click();
+		}
+		await entry.click();
+
+		await expect( page ).toHaveURL( /post\.php\?post=\d+&action=edit/ );
+		const copyId = Number( new URL( page.url() ).searchParams.get( 'post' ) );
+		expect( copyId ).not.toBe( original.id );
+
+		const copy = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ copyId }?context=edit` } );
+		expect( copy.status ).toBe( 'draft' );
+		expect( copy.title.raw ).toBe( `${ title } (Copy)` );
+	} );
+} );
