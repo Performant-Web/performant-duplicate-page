@@ -35,4 +35,6 @@ if ( ! Performant\DuplicatePage\Requirements::are_met( PHP_VERSION, get_bloginfo
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\DuplicatePage\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( Performant\DuplicatePage\Plugin::class, 'activate' ) );
+
 add_action( 'plugins_loaded', array( Performant\DuplicatePage\Plugin::class, 'boot' ) );

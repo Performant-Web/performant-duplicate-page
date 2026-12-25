@@ -9,8 +9,13 @@ namespace Performant\DuplicatePage;
 
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
+ *
+ * The only stored data is the version (SPEC §14). It is written on activation and corrected on admin_init,
+ * never on a front-end, REST or cron request, so those pay no extra query.
  */
 final class Plugin {
+
+	const VERSION_OPTION = 'perfdup_version';
 
 	/**
 	 * Whether boot() has run.
@@ -28,9 +33,35 @@ final class Plugin {
 		}
 		self::$booted = true;
 
+		add_action( 'admin_init', array( self::class, 'check_version' ) );
+
 		/**
 		 * Fires once the plugin has booted.
 		 */
 		do_action( 'perfdup_loaded' );
+	}
+
+	/**
+	 * Activation: store the version. Nothing else changes, and nothing redirects (SPEC §6.5).
+	 */
+	public static function activate(): void {
+		self::store_version();
+	}
+
+	/**
+	 * On admin_init, bring a stale stored version up to date after an upgrade. Multisite sites that
+	 * were never activated on their own get their option the first time their admin loads.
+	 */
+	public static function check_version(): void {
+		if ( get_option( self::VERSION_OPTION ) !== PERFDUP_VERSION ) {
+			self::store_version();
+		}
+	}
+
+	/**
+	 * Write the version with autoload off: it is read only in admin, so it stays out of every page's options load.
+	 */
+	private static function store_version(): void {
+		update_option( self::VERSION_OPTION, PERFDUP_VERSION, false );
 	}
 }

@@ -17,3 +17,4 @@ Performant Duplicate Page is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Stores its version (`perfdup_version`, not autoloaded) on activation and corrects it on upgrade. It is the only option the plugin stores. Nothing loads on the front end and no notices are shown.
