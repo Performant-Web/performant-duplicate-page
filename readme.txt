@@ -20,3 +20,4 @@ Performant Duplicate Page is in development and not yet released.
 * Adds a "Duplicate" link under each row of the Posts, Pages and custom post type lists, for the posts the user may copy. It opens the copy's editor on a new draft.
 * With WooCommerce, a copied product has an empty SKU, so it never duplicates the original's SKU; the original keeps its SKU. The copy is a draft and has no variations: the original's variations are not copied.
 * Stores its version (`perfdup_version`, not autoloaded) on activation and corrects it on upgrade. It is the only option the plugin stores. Nothing loads on the front end and no notices are shown.
+* Deleting the plugin removes `perfdup_version`, on every site of a network. The copies you made are ordinary posts and stay.
