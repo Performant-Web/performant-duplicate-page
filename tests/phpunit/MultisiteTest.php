@@ -89,6 +89,20 @@ class MultisiteTest extends WP_UnitTestCase {
 		$this->assertSame( 'wide.php', get_post_meta( $copy, '_wp_page_template', true ) );
 		$this->assertCount( 1, wp_get_object_terms( $copy, self::GENRE ) );
 		restore_current_blog();
+
+		switch_to_blog( get_main_site_id() );
+		$on_main_site = get_posts(
+			array(
+				'post_type'   => 'any',
+				'post_status' => 'any',
+				'title'       => 'Subsite page (Copy)',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			)
+		);
+		restore_current_blog();
+
+		$this->assertSame( array(), $on_main_site, 'The copy must not exist on the main site.' );
 	}
 
 	public function test_main_site_post_count_is_unchanged_by_subsite_copy() {
