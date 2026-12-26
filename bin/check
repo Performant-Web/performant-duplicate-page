@@ -312,14 +312,28 @@ check_budget() {
 "'set -e
 		w() { wp_in_stack "$@"; }
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
-		queries() { w profile stage --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=stage,query_count --format=csv | awk -F, "NR > 1 { s += \$2 } END { print s + 0 }"; }
+		# The flag as it was, so the EXIT trap can put it back (or remove it).
+		opt=action_scheduler_migration_status
+		had=0; prev=""
+		prev=$(w option get $opt 2>/dev/null) && had=1
+		restore() { if [ $had = 1 ]; then w option update $opt "$prev" >/dev/null; else w option delete $opt >/dev/null 2>&1; fi; w plugin activate performant-duplicate-page $net --quiet; }
+		trap restore EXIT
+		# Settle the migration before each side, so both measure the same flag
+		# and the same pending actions (document-library#208).
+		settle() { w option update $opt complete >/dev/null; w cron event run --due-now >/dev/null 2>&1 || true; }
+		# Stage rows go to the log (stderr); the sum goes to stdout for the caller.
+		queries() { f=$(mktemp); w profile stage --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=stage,query_count --format=csv >"$f"; cat "$f" >&2; awk -F, "NR > 1 { s += \$2 } END { print s + 0 }" "$f"; rm -f "$f"; }
+		hooks() { w profile hook --all --spotlight --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"'; }
 		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
-		trap "w plugin activate performant-duplicate-page $net --quiet" EXIT
-		queries >/dev/null
+		settle
+		queries >/dev/null 2>&1
 		on=$(lower)
+		hooks
 		w plugin deactivate performant-duplicate-page $net --skip-plugins=action-scheduler --quiet
-		queries >/dev/null
+		settle
+		queries >/dev/null 2>&1
 		off=$(lower)
+		hooks
 		echo "front-end queries: active $on, inactive $off"
 		[ "$on" -le "$off" ]'
 	line="$(grep -m1 '^front-end queries:' "$LOGS/budget.log" || tail -n1 "$LOGS/budget.log")"
