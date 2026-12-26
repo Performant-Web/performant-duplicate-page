@@ -62,6 +62,7 @@ Public facts from each plugin's wordpress.org page and API, read 2026-12-25.
 | Link in the admin bar | not doing: no admin-bar items (design-guidance 6) | §6 |
 | Template tag to clone from the front end | not doing: no front-end code | §6 |
 | Settings for roles, post types and what to copy | not doing: WordPress capabilities decide who; defaults copy everything safely (design-guidance 13) | F4 |
+| Bulk "Clone" in Bulk Actions (the later row above, built in v0.2) | **v0.2**: a "Duplicate" entry in Bulk Actions on every list that has the row link; every copy a draft | F7 |
 
 ## 5. Search keywords
 
@@ -98,8 +99,12 @@ Each has a test in §12.
 | WooCommerce product copy (SKU blanked) | yes |
 | Settings page | no |
 | WP-CLI `wp perfdup duplicate <id>` | no, later |
+| Bulk "Duplicate" in the posts list's Bulk Actions menu | **v0.2** |
+| WP-CLI `wp perfdup duplicate <id>...` (the later row above, built in v0.2) | **v0.2** |
 
 **Not doing (v1), and why:** bulk duplicate and a rewrite-and-replace workflow (not needed for the basic job); copying between sites on multisite; copying comments; copying attachments' files (the copy points to the same media); a settings page, admin-bar link and front-end tag (see §4).
+
+**v0.2 scope note:** v0.2 builds the two items marked later above: bulk duplicate and WP-CLI. Where the v0.1 "Not doing (v1)" list names bulk duplicate, v0.2 supersedes it; the rest of that list still stands (rewrite-and-replace, multisite copy, comments, media files, settings page, admin-bar link, front-end tag). v0.2 adds no stored data, no outside request and no dependency.
 
 ## 8. User flows and acceptance criteria
 
@@ -130,6 +135,21 @@ Each has a test in §12.
    - [ ] Given the plugin is active, then a front-end page load makes 0 extra queries and loads 0 bytes of our assets.
    - [ ] Given any duplicate, then `flush_rewrite_rules` is not called and no admin notice is added.
    - [ ] Given a failed copy (database error), then the user sees WordPress's standard error screen and no half-made draft remains.
+7. **F7 (v0.2) Bulk duplicate:** open Posts, Pages or Products → tick rows → choose "Duplicate" in Bulk Actions → Apply → land back on the list, showing drafts.
+   - [ ] Given three ticked published posts, when Apply is chosen, then three new drafts exist, each titled "<original title> (Copy)", each with the same copy rules as F1 and F3, and the originals are unchanged.
+   - [ ] Given a selection that includes a post the user cannot edit, then that post is skipped and creates nothing; the others are copied.
+   - [ ] Given a user who cannot create posts of that type, then the "Duplicate" entry is not in Bulk Actions, and a hand-built request creates nothing.
+   - [ ] Given a request without a valid bulk-action nonce, then nothing is created.
+   - [ ] Given an empty selection, then nothing is created and the page returns to the list with no message (no notices, §6.5).
+   - [ ] Given a trashed post in the selection, then it is skipped.
+   - [ ] Given a database error part-way, then the user sees WordPress's standard error screen, no half-made draft remains for the post that failed, and drafts already made stay as ordinary drafts.
+   - [ ] Given any bulk run, then the redirect goes to the same list filtered to drafts, via `wp_safe_redirect`; no admin notice is added and `flush_rewrite_rules` is not called.
+8. **F8 (v0.2) WP-CLI:** run `wp perfdup duplicate <id>... --user=<id|login>` → one line per copy with the new id.
+   - [ ] Given valid ids and a user who may edit them, then each copy is a draft by the same rules as F1 and F3, and the command prints the new ids, one per line (`--porcelain` prints only the ids).
+   - [ ] Given no `--user` (WP-CLI runs as user 0), then the command stops with an error "A user is required" and creates nothing.
+   - [ ] Given an id that does not exist, is trashed or is not editable by that user, then the command prints a warning for it, creates nothing for it, goes on with the rest and exits non-zero.
+   - [ ] Given no ids, then the command prints its usage and creates nothing.
+   - [ ] Given any run, then the original is untouched and the copy is a draft whatever the original's status.
 
 ## 9. Design
 
@@ -144,6 +164,8 @@ Each has a test in §12.
   8. `TermCopier`: copies terms for every taxonomy of the post type.
   9. `ProductRules`: blanks the SKU for WooCommerce products; runs only when WooCommerce is active.
   10. `Uninstall`: deletes the version option.
+  11. **(v0.2)** `BulkAction`: adds "Duplicate" to the `bulk_actions-edit-{type}` filter of every type that shows the row link and handles `handle_bulk_actions-edit-{type}`: checks the bulk nonce, asks `Permissions` per post, calls `Copier` for each allowed post, redirects to the list filtered to drafts; depends on `Permissions`, `Copier`.
+  12. **(v0.2)** `CliCommand`: the `wp perfdup duplicate` command, registered only when `WP_CLI` is defined; refuses to run without a current user; asks `Permissions` per id, calls `Copier`; depends on `Permissions`, `Copier`.
 - **Data:**
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
@@ -152,6 +174,8 @@ Each has a test in §12.
 
 - **Hooks and REST:** one `admin-post.php` action (`perfdup_duplicate`, GET, nonce `perfdup_duplicate_<id>`, capability per `Permissions`); no REST routes. Filters for developers: `perfdup_skip_meta_keys` (array of keys not copied), `perfdup_copy_title` (the new title), `perfdup_post_copied` (action: new id, original id).
 - **Admin UI:** no screen of its own. The row link only. The editor entry loads its script only on the post editor screen. No empty, loading or settings states.
+- **(v0.2) Hooks:** bulk and WP-CLI copies run through `Copier`, so the same filters and action fire for each copy; no new hooks.
+- **(v0.2) Admin UI and states:** The bulk entry sits in the existing Bulk Actions menu, with no screen, script or style of its own. Its states: no rows ticked → WordPress's own behaviour, we add nothing; error → WordPress's standard error screen; no permission → the entry is absent. WP-CLI states: no ids → usage; no user → error; per-id failure → warning and non-zero exit.
 - **Component → flows map:**
 
 | Component (path) | Flows (§8) | Roles |
@@ -165,6 +189,8 @@ Each has a test in §12.
 | `src/TermCopier.php` | F3 | editor |
 | `src/ProductRules.php` | F4 | shop_manager |
 | `src/Plugin.php`, `src/Uninstall.php` | F6 | administrator |
+| `src/BulkAction.php` (v0.2) | F7, F5 | administrator, editor, author |
+| `src/CliCommand.php` (v0.2) | F8 | administrator (a WP-CLI user) |
 
 ## 10. Performance budget
 
@@ -174,6 +200,9 @@ Each has a test in §12.
 | The duplicate request | A post with 100 meta rows and 5 terms: no more than 20 queries beyond the meta and term writes themselves; 500 ms on the large fixture, recorded nightly | a test on that request, counting queries |
 | Our admin screen | the posts list adds 0 queries per row beyond one capability check | a query-count test on a 50-row list |
 | Background work | none | none |
+| (v0.2) The posts list with the bulk entry | 0 extra queries per row; one capability check per post type for the menu | a query-count test on a 50-row list |
+| (v0.2) A bulk request of 20 posts | per post, the same budget as the duplicate request; no queries beyond that for the batch except one capability check per post | a test counting queries for 20 posts |
+| (v0.2) A WP-CLI run | per id, the same as the duplicate request; runs only in WP-CLI, never on a page load | the same test, through the command |
 
 ## 11. Compatibility
 
@@ -197,8 +226,15 @@ Each has a test in §12.
 | F1, F5 | PHPUnit `HandlerTest` | no nonce, wrong nonce, no capability and wrong type each create nothing |
 | F1, F2 | Playwright `duplicate.spec.ts` | list link and editor menu entry each land on a draft |
 | F4 | PHPUnit `ProductTest` (WooCommerce) | SKU blank on copy, kept on original |
+| F7 (v0.2) | PHPUnit `BulkActionTest` | three ticked posts make three drafts; unauthorised posts are skipped; no nonce, wrong nonce, no capability and empty selection each create nothing; redirect is to the draft-filtered list |
+| F7, F5 (v0.2) | PHPUnit `BulkMenuTest` | the entry is present only for types the user can create; the list adds 0 queries per row |
+| F7, P3 (v0.2) | PHPUnit `OriginalUntouchedTest` (extended) | originals are identical before and after a bulk run |
+| F7, F1 (v0.2) | Playwright `bulk-duplicate.spec.ts` | tick two rows, apply, see two drafts in the list |
+| F8 (v0.2) | PHPUnit `CliCommandTest` | drafts made with `--user`; no user, bad id and trashed id each create nothing and exit non-zero; `--porcelain` prints only ids |
 
 Edge cases to test: a post with 5,000 meta rows; an empty post; a title with quotes and emoji; a hierarchical page tree (child copied alone keeps its parent); a post whose type has no taxonomies; a custom post type that supports no editor; a trashed original (no link); multisite subsite; two copies in a row (slugs `-2`, `-3`).
+
+**(v0.2) Edge cases:** a bulk run of 100 posts; the same id listed twice in the CLI (two copies, slugs `-2`, `-3`); a bulk selection that mixes types in a list of one type (not possible, skipped if forged); a selection of only unauthorised posts (nothing created, back to the list); a bulk run of posts with 5,000 meta rows each.
 
 ## 13. Privacy, security and outside connections
 
@@ -216,6 +252,8 @@ Install stores `perfdup_version`. Upgrade: no stored data to migrate; the versio
 2. Which page builders keep layouts outside post meta, and so are not copied by meta copy. The developer tests Elementor and the block editor, and lists what was tested. Resolved by the developer.
 3. Whether the permalink claim (P1) reproduces on the leaders: not tested; our test only proves we never flush.
 4. The competitors' one-star review bodies and the free feature list of the third competitor were not read.
+5. (v0.2) Whether a bulk run of a very large selection (the list's per-page can be raised) risks a PHP time limit. The developer measures 100 posts on the large fixture and records the result; if it fails, the fix (stop after a fixed count, or copy in the order ticked and say so in the readme) is decided in that issue, not here.
+6. (v0.2) Whether WP-CLI should accept `--user` only, or also fall back to a documented default user. v0.2 requires `--user` so §6.7 holds; revisit only if users ask.
 
 ## 16. Sources
 
