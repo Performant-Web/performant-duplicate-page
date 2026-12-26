@@ -11,7 +11,7 @@ use Performant\DuplicatePage\Plugin;
 use WP_UnitTestCase;
 
 /**
- * Covers perfdup_version: written on activation, corrected on admin_init, and the only option we store.
+ * Covers perfdup_version: written on activation, corrected when the Plugins screen loads, and the only option we store.
  */
 class LifecycleTest extends WP_UnitTestCase {
 
@@ -32,16 +32,18 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'perfdup_version' ), $this->perfdup_option_names() );
 	}
 
-	public function test_admin_init_is_wired_to_the_version_check() {
+	public function test_the_version_check_runs_on_the_plugins_screen_only() {
 		Plugin::boot();
 
-		$this->assertNotFalse( has_action( 'admin_init', array( Plugin::class, 'check_version' ) ) );
+		$this->assertNotFalse( has_action( 'load-plugins.php', array( Plugin::class, 'check_version' ) ) );
+		// The option is not autoloaded, so reading it on every admin request would cost a query on every admin screen (SPEC §10).
+		$this->assertFalse( has_action( 'admin_init', array( Plugin::class, 'check_version' ) ) );
 	}
 
 	public function test_the_version_check_updates_a_stale_version() {
 		update_option( 'perfdup_version', '0.0.1', false );
 
-		// Called directly: firing admin_init would also run core's update check, which goes out to WordPress.org.
+		// Called directly: firing the screen's hook would also run core's update check, which goes out to WordPress.org.
 		Plugin::check_version();
 
 		$this->assertSame( PERFDUP_VERSION, get_option( 'perfdup_version' ) );

@@ -3,7 +3,7 @@ import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 
 // Org pain suite, no-nags (QUALITY §3): right after activation, the
 // core screens (and WooCommerce's settings, when it is active) carry nothing of ours: no element
-// with our prefix (our notices carry data-perfdup-notice), no notice that mentions the plugin, and
+// with our prefix, except the Duplicate link in a list row (our notices carry data-perfdup-notice), no notice that mentions the plugin, and
 // no admin-bar node of ours. Our notices belong on our own screen only.
 const PLUGIN = 'performant-duplicate-page/performant-duplicate-page';
 const SCREENS = [ 'index.php', 'edit.php', 'edit.php?post_type=page', 'plugins.php', 'options-general.php', 'upload.php', 'users.php' ];
@@ -16,6 +16,10 @@ async function oursOnScreen( page: Page ): Promise< string[] > {
 		const found: string[] = [];
 		const describe = ( el: Element ) => `<${ el.tagName.toLowerCase() } id="${ el.id }" class="${ el.getAttribute( 'class' ) ?? '' }">`;
 		for ( const el of Array.from( document.querySelectorAll( '[data-perfdup-notice], [id*="perfdup"], [class*="perfdup"]' ) ) ) {
+			// The "Duplicate" link in a list row is the feature itself (SPEC §8 F1, #24), not a nag.
+			if ( el.matches( '.row-actions > .perfdup_duplicate' ) ) {
+				continue;
+			}
 			found.push( `element of ours: ${ describe( el ) }` );
 		}
 		// WordPress's own update notice in our Plugins row isn't ours.
