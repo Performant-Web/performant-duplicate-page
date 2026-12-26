@@ -208,7 +208,7 @@ Edge cases to test: a post with 5,000 meta rows; an empty post; a title with quo
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-Install stores `perfdup_version`. Upgrade: no stored data to migrate; the version option is updated. Deactivate changes nothing and loses nothing. Uninstall deletes `perfdup_version`; copies the plugin made are ordinary posts and stay.
+Install stores `perfdup_version`. Upgrade: no stored data to migrate; the version option is updated when the Plugins screen next loads (not on every admin request: the option is not autoloaded, so reading it would add a query to every admin screen). Deactivate changes nothing and loses nothing. Uninstall deletes `perfdup_version`; copies the plugin made are ordinary posts and stay.
 
 ## 15. Open questions
 

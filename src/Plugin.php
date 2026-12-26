@@ -10,8 +10,8 @@ namespace Performant\DuplicatePage;
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
  *
- * The only stored data is the version (SPEC §14). It is written on activation and corrected on admin_init,
- * never on a front-end, REST or cron request, so those pay no extra query.
+ * The only stored data is the version (SPEC §14). It is written on activation and corrected when the Plugins screen loads,
+ * never on a front-end, REST, cron or other admin request, so those pay no extra query (SPEC §10).
  */
 final class Plugin {
 
@@ -33,7 +33,8 @@ final class Plugin {
 		}
 		self::$booted = true;
 
-		add_action( 'admin_init', array( self::class, 'check_version' ) );
+		// The option is not autoloaded, so reading it costs a query: do it on the Plugins screen, not on every admin request.
+		add_action( 'load-plugins.php', array( self::class, 'check_version' ) );
 		Handler::register();
 		// Product rules exist only when WooCommerce is active; without it, products are plain posts (SPEC §9).
 		if ( class_exists( 'WooCommerce' ) ) {
@@ -59,8 +60,8 @@ final class Plugin {
 	}
 
 	/**
-	 * On admin_init, bring a stale stored version up to date after an upgrade. Multisite sites that
-	 * were never activated on their own get their option the first time their admin loads.
+	 * On the Plugins screen, bring a stale stored version up to date after an upgrade. Multisite sites that
+	 * were never activated on their own get their option the first time someone opens their Plugins screen.
 	 */
 	public static function check_version(): void {
 		if ( get_option( self::VERSION_OPTION ) !== PERFDUP_VERSION ) {
