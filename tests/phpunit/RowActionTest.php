@@ -16,6 +16,26 @@ use WP_UnitTestCase;
  */
 class RowActionTest extends WP_UnitTestCase {
 
+	const PLAIN_TYPE = 'perfdup_plain';
+
+	public function set_up() {
+		parent::set_up();
+		// A public type with a list screen but no editor support: its posts have a title only.
+		register_post_type(
+			self::PLAIN_TYPE,
+			array(
+				'public'   => true,
+				'show_ui'  => true,
+				'supports' => array( 'title' ),
+			)
+		);
+	}
+
+	public function tear_down() {
+		unregister_post_type( self::PLAIN_TYPE );
+		parent::tear_down();
+	}
+
 	/**
 	 * Register the filters, then ask WordPress for a row's actions as the given user would see them.
 	 *
@@ -85,25 +105,14 @@ class RowActionTest extends WP_UnitTestCase {
 	}
 
 	public function test_editor_sees_the_link_on_a_type_without_editor_support() {
-		register_post_type(
-			'perfdup_plain',
-			array(
-				'public'   => true,
-				'show_ui'  => true,
-				'supports' => array( 'title' ),
-			)
-		);
 		$post = self::factory()->post->create_and_get(
 			array(
-				'post_type'   => 'perfdup_plain',
+				'post_type'   => self::PLAIN_TYPE,
 				'post_status' => 'publish',
 			)
 		);
 
-		$actions = $this->row_actions( $post, $this->editor() );
-		unregister_post_type( 'perfdup_plain' );
-
-		$this->assertArrayHasKey( RowAction::KEY, $actions );
+		$this->assertArrayHasKey( RowAction::KEY, $this->row_actions( $post, $this->editor() ) );
 	}
 
 	public function test_no_link_on_a_trashed_post() {
