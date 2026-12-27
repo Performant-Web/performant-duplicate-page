@@ -13,6 +13,17 @@ Copy a post, page or product as a draft in one click. It loads nothing on your s
 
 Performant Duplicate Page is in development and not yet released.
 
+* Duplicate several posts, pages or products at once from Bulk Actions; every copy is a draft.
+* Copy from the command line: `wp perfdup duplicate <id>... --user=<id|login>`.
+
+== Frequently Asked Questions ==
+
+= Can I copy from WP-CLI? =
+
+Yes. Run `wp perfdup duplicate <id>... --user=<id|login>`. The `--user` flag is required: without it the command stops with "A user is required" and copies nothing. Each copy is a draft, made by the same rules as the row link. The command prints one line per copy with its new id. With `--porcelain` it prints only the new ids, one per line.
+
+If an id cannot be copied, for example because it does not exist or is in the trash, the command prints a warning for that id and exits with a non-zero status. The other ids are still copied.
+
 == Changelog ==
 
 = 0.1.0 =
