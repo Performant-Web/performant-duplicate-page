@@ -252,7 +252,7 @@ Install stores `perfdup_version`. Upgrade: no stored data to migrate; the versio
 2. Which page builders keep layouts outside post meta, and so are not copied by meta copy. The developer tests Elementor and the block editor, and lists what was tested. Resolved by the developer.
 3. Whether the permalink claim (P1) reproduces on the leaders: not tested; our test only proves we never flush.
 4. The competitors' one-star review bodies and the free feature list of the third competitor were not read.
-5. (v0.2) Whether a bulk run of a very large selection (the list's per-page can be raised) risks a PHP time limit. The developer measures 100 posts on the large fixture and records the result; if it fails, the fix (stop after a fixed count, or copy in the order ticked and say so in the readme) is decided in that issue, not here.
+5. (v0.2) Whether a bulk run of a very large selection (the list's per-page can be raised) risks a PHP time limit. The developer measures 100 posts on the large fixture and records the result; if it fails, the fix (stop after a fixed count, or copy in the order ticked and say so in the readme) is decided in that issue, not here. Measured: 100 posts (100 meta rows, 5 terms each) in 0.92 s in the dev container (`BulkBudgetTest`, #58), under the 15 s threshold, so no limit was added; the large-fixture run is still to be recorded.
 6. (v0.2) Whether WP-CLI should accept `--user` only, or also fall back to a documented default user. v0.2 requires `--user` so §6.7 holds; revisit only if users ask.
 
 ## 16. Sources
