@@ -7,6 +7,7 @@
 
 namespace Performant\DuplicatePage\Tests;
 
+use Performant\DuplicatePage\BulkAction;
 use Performant\DuplicatePage\Copier;
 use WP_UnitTestCase;
 
@@ -40,6 +41,28 @@ class OriginalUntouchedTest extends WP_UnitTestCase {
 			Copier::copy( get_post( $id ) );
 
 			$this->assertSame( $before, $this->snapshot( $id ), $status );
+		}
+	}
+
+	public function test_original_rows_identical_after_bulk_run() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$_REQUEST['_wpnonce'] = wp_create_nonce( 'bulk-posts' );
+		$ids                  = array();
+		foreach ( array( 'publish', 'future', 'private' ) as $status ) {
+			$args = array( 'post_status' => $status );
+			if ( 'future' === $status ) {
+				$args['post_date'] = gmdate( 'Y-m-d H:i:s', time() + DAY_IN_SECONDS );
+			}
+			$id = self::factory()->post->create( $args );
+			update_post_meta( $id, 'k', 'v' );
+			wp_set_object_terms( $id, self::factory()->tag->create_many( 2 ), 'post_tag' );
+			$ids[ $id ] = $this->snapshot( $id );
+		}
+
+		BulkAction::handle( 'x', 'perfdup_duplicate', array_keys( $ids ) );
+
+		foreach ( $ids as $id => $before ) {
+			$this->assertSame( $before, $this->snapshot( $id ) );
 		}
 	}
 }
