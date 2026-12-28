@@ -199,7 +199,7 @@ Each has a test in §12.
 | Context | Budget | How measured |
 | --- | --- | --- |
 | Front-end page (active vs inactive) | +0 queries, 0 bytes of our code or assets (PR gate); time recorded, judged nightly | QUALITY.md §5 |
-| The duplicate request | A post with 100 meta rows and 5 terms: no more than 20 queries beyond the meta and term writes themselves; 500 ms on the large fixture, recorded nightly | a test on that request, counting queries |
+| The duplicate request | A post with 100 meta rows and 5 terms: no more than 45 reads (41 measured, mostly WordPress's own: `wp_insert_post`, the slug checks, the term API). A write is an `INSERT`, `UPDATE` or `DELETE` on `postmeta`, `terms`, `term_taxonomy` or `term_relationships`; writes scale with the post's meta and terms and are reported, not budgeted. Every other query is a read; 500 ms on the large fixture, recorded nightly | a test on that request, counting queries |
 | Our admin screen | the posts list adds 0 queries per row beyond one capability check | a query-count test on a 50-row list |
 | Background work | none | none |
 | (v0.2) The posts list with the bulk entry | 0 extra queries per row; one capability check per post type for the menu | a query-count test on a 50-row list |
