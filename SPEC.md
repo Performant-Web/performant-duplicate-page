@@ -6,7 +6,7 @@
 | Slug | `performant-duplicate-page` (free on WordPress.org: yes, checked 2026-12-25; recheck before the repo is created) |
 | Status | approved 2026-12-25 |
 | Category | site-health-performance |
-| Last updated | 2026-12-25 |
+| Last updated | 2026-12-28 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-duplicate-page.md` |
 | Prefix | `perfdup_` (hooks, options); namespace `Performant\DuplicatePage` |
@@ -101,6 +101,8 @@ Each has a test in §12.
 | WP-CLI `wp perfdup duplicate <id>` | no, later |
 | Bulk "Duplicate" in the posts list's Bulk Actions menu | **v0.2** |
 | WP-CLI `wp perfdup duplicate <id>...` (the later row above, built in v0.2) | **v0.2** |
+
+**Shipped status:** the 0.1.0 code includes the v0.2 rows above (bulk duplicate and WP-CLI), so the first release has them; `readme.txt` describes both. Nothing else in this table changes.
 
 **Not doing (v1), and why:** bulk duplicate and a rewrite-and-replace workflow (not needed for the basic job); copying between sites on multisite; copying comments; copying attachments' files (the copy points to the same media); a settings page, admin-bar link and front-end tag (see §4).
 
@@ -211,7 +213,7 @@ Each has a test in §12.
 - Multisite: works per site; network-activated is fine; no cross-site copy.
 - Block editor: supported (F2). Classic editor: row link only. Shortcodes and widgets: not applicable.
 - WooCommerce products: HPOS does not affect products (they are posts); SKU rule in F4. Block checkout: not touched.
-- Page builders that store layout outside post meta (their own tables) are not copied; v0.1 lists what was tested in the readme (§15 item 2).
+- Page builders that store layout outside post meta (their own tables) are not copied. The readme says so. No page builder has been tested by name yet (§15 item 2 stays open), so the readme names none.
 
 ## 12. Tests that prove it
 
