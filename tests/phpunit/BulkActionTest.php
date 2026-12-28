@@ -124,23 +124,37 @@ class BulkActionTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $drafts );
 	}
 
-	public function test_missing_and_wrong_nonce_create_nothing() {
+	public function test_missing_nonce_is_refused_and_creates_nothing() {
+		$this->assert_refused_without_a_draft( null );
+	}
+
+	public function test_wrong_nonce_is_refused_and_creates_nothing() {
+		$this->assert_refused_without_a_draft( 'wrong' );
+	}
+
+	/**
+	 * Run the handler with the given nonce (null: none) and assert check_admin_referer stopped it.
+	 *
+	 * @param string|null $nonce The nonce to send, or null to send none.
+	 */
+	private function assert_refused_without_a_draft( $nonce ): void {
 		$this->user( 'editor' );
 		$id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		unset( $_REQUEST['_wpnonce'] );
+		if ( null !== $nonce ) {
+			$_REQUEST['_wpnonce'] = $nonce;
+		}
 		add_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
 
-		foreach ( array( null, 'wrong' ) as $nonce ) {
-			unset( $_REQUEST['_wpnonce'] );
-			if ( null !== $nonce ) {
-				$_REQUEST['_wpnonce'] = $nonce;
-			}
-			try {
-				$this->bulk( array( $id ) );
-			} catch ( \Exception $e ) {
-				$this->assertSame( 'die', $e->getMessage() );
-			}
+		$died = false;
+		try {
+			$this->bulk( array( $id ) );
+		} catch ( \Exception $e ) {
+			$died = 'die' === $e->getMessage();
 		}
+		remove_filter( 'wp_die_handler', array( $this, 'die_handler' ) );
 
+		$this->assertTrue( $died, 'check_admin_referer must stop the request.' );
 		$this->assertCount( 0, $this->drafts() );
 	}
 

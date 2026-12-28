@@ -76,34 +76,73 @@ class BulkMenuTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( BulkAction::KEY, $menu );
 	}
 
+	/**
+	 * The other tests call BulkAction::register() themselves, so they do not see the wiring in Plugin.
+	 */
+	public function test_plugin_hooks_register_on_the_edit_screen() {
+		$this->assertNotFalse( has_action( 'load-edit.php', array( BulkAction::class, 'register' ) ) );
+	}
+
 	public function test_absent_on_the_trash_view() {
 		$this->assertArrayNotHasKey( BulkAction::KEY, $this->menu( 'post', 'editor', 'trash' ) );
 	}
 
 	/**
-	 * SPEC §10: no queries per row beyond the one capability check.
+	 * Queries the bulk-actions menu costs with our filter on, minus the same render with it off.
+	 * The filter runs inside WP_List_Table::bulk_actions(), so that is the call measured.
+	 *
+	 * @return int
+	 */
+	private function queries_added_by_the_menu(): int {
+		remove_all_filters( 'bulk_actions-edit-post' );
+		list( $without ) = $this->render_bulk_menu();
+
+		BulkAction::register();
+		list( $with, $html ) = $this->render_bulk_menu();
+		remove_all_filters( 'bulk_actions-edit-post' );
+		remove_all_filters( 'handle_bulk_actions-edit-post' );
+
+		$this->assertStringContainsString( BulkAction::KEY, $html, 'The filter must run inside the measured render.' );
+
+		return $with - $without;
+	}
+
+	/**
+	 * Render the bulk-actions select the way a fresh request does: a new table, and an empty object
+	 * cache, so per-post reads that our filter makes are counted rather than served from cache.
+	 *
+	 * @return array{0:int,1:string} The queries the render made, and its HTML.
+	 */
+	private function render_bulk_menu(): array {
+		global $wpdb;
+		wp_cache_flush();
+		$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => 'edit-post' ) );
+		$table->prepare_items();
+
+		$start = $wpdb->num_queries;
+		ob_start();
+		$table->bulk_actions( 'top' );
+		$html = ob_get_clean();
+
+		return array( $wpdb->num_queries - $start, $html );
+	}
+
+	/**
+	 * SPEC §10: no queries per row beyond the one capability check. The added queries must not
+	 * change between 1 row and 50 rows, and the check itself is at most one query.
 	 */
 	public function test_fifty_rows_add_no_queries_beyond_the_check() {
-		global $wpdb;
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
-		self::factory()->post->create_many( 50, array( 'post_status' => 'publish' ) );
 		set_current_screen( 'edit-post' );
 		$_REQUEST = array( 'post_type' => 'post' );
 
-		$render = function () use ( $wpdb ) {
-			$table = _get_list_table( 'WP_Posts_List_Table', array( 'screen' => 'edit-post' ) );
-			$table->prepare_items();
-			$start = $wpdb->num_queries;
-			ob_start();
-			$table->display_rows();
-			ob_end_clean();
-			return $wpdb->num_queries - $start;
-		};
+		self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$one_row = $this->queries_added_by_the_menu();
 
-		$without = $render();
-		BulkAction::register();
-		$with = $render();
+		self::factory()->post->create_many( 49, array( 'post_status' => 'publish' ) );
+		$fifty_rows = $this->queries_added_by_the_menu();
 
-		$this->assertSame( $without, $with );
+		$this->assertSame( $one_row, $fifty_rows, 'Queries the menu adds must not grow with the rows.' );
+		$this->assertLessThanOrEqual( 1, $fifty_rows, 'The capability check is at most one query.' );
 	}
 }
