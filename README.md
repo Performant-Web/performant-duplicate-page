@@ -2,7 +2,7 @@
 
 > **In development.** Not released yet; nothing here is ready to install. Follow progress in the issues.
 
-Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices and changes nothing else.
+Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices (except when your site can't run it) and changes nothing else.
 
 - What it will do: [SPEC.md](SPEC.md)
 - What's next: [ROADMAP.md](ROADMAP.md)

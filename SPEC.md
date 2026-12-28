@@ -13,7 +13,7 @@
 
 ## 1. One-liner
 
-Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices and changes nothing else.
+Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices (except when your site can't run it) and changes nothing else.
 
 ## 2. The problem and who has it
 
@@ -82,7 +82,7 @@ Each has a test in §12.
 2. Create a copy with any status except `draft`, whatever the original's status (published, scheduled, private, pending).
 3. Flush rewrite rules, or change any permalink or permalink setting.
 4. Load any script, style or markup on the front end; run any code on front-end requests beyond the plugin's own file loading.
-5. Add an admin notice, an ad, an upsell, an admin-bar item, a dashboard widget or an activation redirect.
+5. Add an admin notice (the one exception: an error on the Plugins screen when the site's PHP or WordPress is below the minimum, so the plugin can't run), an ad, an upsell, an admin-bar item, a dashboard widget or an activation redirect.
 6. Copy edit locks or WooCommerce SKUs; leave a copy with the same SKU as the original.
 7. Create a copy for a user who cannot edit the original or cannot create posts of that type, or for a request without a valid nonce.
 8. Store any option except a version; make any outside request.
@@ -222,7 +222,7 @@ Each has a test in §12.
 | P1, F6 | PHPUnit `FlushTest` | `flush_rewrite_rules` is never called and the rewrite option is unchanged after a copy |
 | P2, F6 | PHPUnit `FrontEndTest`; budget job | 0 extra queries and 0 enqueued assets on a front-end request |
 | P3, F1 | PHPUnit `OriginalUntouchedTest` | original's row and meta are identical before and after, for published, scheduled and private originals |
-| P4, §6.5 | PHPUnit `NoticesTest`; Playwright smoke | no `admin_notices` callback registered by us; activation causes no redirect |
+| P4, §6.5 | PHPUnit `NoticesTest`; Playwright smoke | no `admin_notices` callback registered by us when requirements are met; when unmet, only the Plugins-screen error; activation causes no redirect |
 | P5, F3 | PHPUnit `MetaCopyTest` | serialized, JSON-with-backslash and large values are equal after copy; skip list honoured |
 | P6, §14 | PHPUnit `UninstallTest` | leftover scan finds nothing after uninstall |
 | F1, F5 | PHPUnit `HandlerTest` | no nonce, wrong nonce, no capability and wrong type each create nothing |

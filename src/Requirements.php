@@ -52,14 +52,15 @@ final class Requirements {
 	/**
 	 * Show the unmet requirements on the Plugins screen only.
 	 *
+	 * @param string|null $php_version Running PHP version; defaults to this site's (a parameter so tests can pass an old one).
 	 * @return void
 	 */
-	public static function render_notice() {
+	public static function render_notice( $php_version = null ) {
 		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
 		if ( ! $screen || 'plugins' !== $screen->id ) {
 			return;
 		}
-		foreach ( self::unmet( PHP_VERSION, get_bloginfo( 'version' ) ) as $message ) {
+		foreach ( self::unmet( null === $php_version ? PHP_VERSION : $php_version, get_bloginfo( 'version' ) ) as $message ) {
 			printf( '<div class="notice notice-error" data-perfdup-notice><p>%s</p></div>', esc_html( $message ) );
 		}
 	}
