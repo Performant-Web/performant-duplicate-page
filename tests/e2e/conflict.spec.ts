@@ -1,13 +1,20 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { setPluginStatus } from './utils/main-flow';
 import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { clearDebugLog, ourLogLines, readDebugLog } from './utils/debug-log';
+
+// WooCommerce and Elementor together need more than WordPress's 128M default under WP-CLI.
+const MEMORY_FILE = join( mkdtempSync( join( tmpdir(), 'perfdup-conflict-' ) ), 'memory.php' );
+writeFileSync( MEMORY_FILE, "<?php define( 'WP_MEMORY_LIMIT', '512M' );\n" );
 
 // WP-CLI inside the site's folder (bin/check sets PERFDUP_WP_ROOT). Unlike utils' wpCli it keeps stderr, so a
 // failure says why. With allowFail, a failing command returns its output instead of throwing.
 function wpCli( command: string, allowFail = false ): string {
 	try {
-		return execFileSync( 'sh', [ '-c', `WP_CLI_PHP_ARGS='-d memory_limit=512M' wp ${ command } 2>&1` ], {
+		return execFileSync( 'sh', [ '-c', `wp --require=${ MEMORY_FILE } ${ command } 2>&1` ], {
 			encoding: 'utf8',
 			cwd: process.env.PERFDUP_WP_ROOT,
 		} );
