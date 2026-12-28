@@ -16,7 +16,8 @@ async function cleanUp( requestUtils: RequestUtils, made: string[], type: 'pages
 	}
 	const left = await requestUtils.rest( {
 		method: 'GET',
-		path: `/wp/v2/${ type }?search=${ encodeURIComponent( title ) }&status=any&per_page=100`,
+		path: `/wp/v2/${ type }`,
+		params: { search: title, status: 'any', per_page: 100 },
 	} );
 	expect( left ).toHaveLength( 0 );
 }
@@ -55,14 +56,16 @@ test.describe( 'Duplicate from the pages list', () => {
 		made.push( `/wp/v2/pages/${ copyId }` );
 		const copy = await requestUtils.rest( {
 			method: 'GET',
-			path: `/wp/v2/pages/${ copyId }?context=edit`,
+			path: `/wp/v2/pages/${ copyId }`,
+			params: { context: 'edit' },
 		} );
 		expect( copy.status ).toBe( 'draft' );
 		expect( copy.title.raw ).toBe( `${ PAGE_TITLE } (Copy)` );
 
 		const kept = await requestUtils.rest( {
 			method: 'GET',
-			path: `/wp/v2/pages/${ original.id }?context=edit`,
+			path: `/wp/v2/pages/${ original.id }`,
+			params: { context: 'edit' },
 		} );
 		expect( kept.status ).toBe( 'publish' );
 	} );
@@ -112,12 +115,12 @@ test.describe( 'Duplicate from the block editor', () => {
 		expect( copyId ).not.toBe( original.id );
 		made.push( `/wp/v2/posts/${ copyId }` );
 
-		const copy = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ copyId }?context=edit` } );
+		const copy = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ copyId }`, params: { context: 'edit' } } );
 		expect( copy.status ).toBe( 'draft' );
 		expect( copy.title.raw ).toBe( `${ POST_TITLE } (Copy)` );
 		expect( copy.content.raw ).toContain( 'Original.' );
 
-		const kept = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ original.id }?context=edit` } );
+		const kept = await requestUtils.rest( { method: 'GET', path: `/wp/v2/posts/${ original.id }`, params: { context: 'edit' } } );
 		expect( kept.title.raw ).toBe( POST_TITLE );
 	} );
 } );

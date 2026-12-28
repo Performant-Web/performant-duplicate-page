@@ -16,7 +16,8 @@ async function cleanUp( requestUtils: RequestUtils, made: string[] ) {
 	for ( const title of [ TITLE_ONE, TITLE_TWO ] ) {
 		const left = await requestUtils.rest( {
 			method: 'GET',
-			path: `/wp/v2/posts?search=${ encodeURIComponent( title ) }&status=any&per_page=100`,
+			path: '/wp/v2/posts',
+			params: { search: title, status: 'any', per_page: 100 },
 		} );
 		for ( const post of left ) {
 			await requestUtils.rest( { method: 'DELETE', path: `/wp/v2/posts/${ post.id }`, params: { force: true } } );
@@ -24,7 +25,8 @@ async function cleanUp( requestUtils: RequestUtils, made: string[] ) {
 	}
 	const remaining = await requestUtils.rest( {
 		method: 'GET',
-		path: `/wp/v2/posts?search=${ encodeURIComponent( 'Bulk duplicate spec original' ) }&status=any&per_page=100`,
+		path: '/wp/v2/posts',
+		params: { search: 'Bulk duplicate spec original', status: 'any', per_page: 100 },
 	} );
 	expect( remaining ).toHaveLength( 0 );
 }
@@ -63,7 +65,8 @@ test.describe( 'Bulk duplicate from the posts list', () => {
 
 		const copies = await requestUtils.rest( {
 			method: 'GET',
-			path: '/wp/v2/posts?status=draft&search=Bulk%20duplicate%20spec%20original&context=edit&per_page=100',
+			path: '/wp/v2/posts',
+			params: { status: 'draft', search: 'Bulk duplicate spec original', context: 'edit', per_page: 100 },
 		} );
 		expect( copies ).toHaveLength( 2 );
 		for ( const copy of copies ) {
@@ -87,7 +90,8 @@ test.describe( 'Bulk duplicate from the posts list', () => {
 		for ( const original of [ one, two ] ) {
 			const kept = await requestUtils.rest( {
 				method: 'GET',
-				path: `/wp/v2/posts/${ original.id }?context=edit`,
+				path: `/wp/v2/posts/${ original.id }`,
+				params: { context: 'edit' },
 			} );
 			expect( kept.status ).toBe( 'publish' );
 		}
