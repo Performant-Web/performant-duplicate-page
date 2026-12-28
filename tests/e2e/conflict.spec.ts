@@ -7,7 +7,7 @@ import { clearDebugLog, ourLogLines, readDebugLog } from './utils/debug-log';
 // failure says why. With allowFail, a failing command returns its output instead of throwing.
 function wpCli( command: string, allowFail = false ): string {
 	try {
-		return execFileSync( 'sh', [ '-c', `wp ${ command } 2>&1` ], {
+		return execFileSync( 'sh', [ '-c', `WP_CLI_PHP_ARGS='-d memory_limit=512M' wp ${ command } 2>&1` ], {
 			encoding: 'utf8',
 			cwd: process.env.PERFDUP_WP_ROOT,
 		} );
