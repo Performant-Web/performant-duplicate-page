@@ -209,7 +209,7 @@ Each has a test in §12.
 ## 11. Compatibility
 
 - Versions: WordPress 6.8, PHP 8.0 and the matrix in `research/PRODUCTION_PROFILE.md`.
-- Runs alongside: the conflict set; Elementor and other builders (their meta is copied as stored); WooCommerce.
+- Runs alongside: Elementor and other builders (their meta is copied as stored); WooCommerce. The conflict set is **WooCommerce 11.4.1** and **Elementor 4.4.4** (the versions wordpress.org served on 2026-12-28); the rest of it comes from research/PRODUCTION_PROFILE.md (factory), not yet copied. `tests/e2e/conflict.spec.ts` runs F1 from the Pages and Products lists with both active, in the nightly suite.
 - Multisite: works per site; network-activated is fine; no cross-site copy.
 - Block editor: supported (F2). Classic editor: row link only. Shortcodes and widgets: not applicable.
 - WooCommerce products: HPOS does not affect products (they are posts); SKU rule in F4. Block checkout: not touched.
