@@ -38,10 +38,6 @@ const ELEMENTOR_DATA = '[{"id":"a1b2c3d","elType":"section","settings":[],"eleme
 const installedHere: string[] = [];
 const madeIds: number[] = [];
 
-function activeSlugs(): string[] {
-	return wpCli( 'plugin list --status=active --field=name' ).split( '\n' ).map( ( s ) => s.trim() ).filter( Boolean );
-}
-
 function installedSlugs(): string[] {
 	return wpCli( 'plugin list --field=name' ).split( '\n' ).map( ( s ) => s.trim() ).filter( Boolean );
 }
@@ -67,8 +63,9 @@ test.describe( 'F1 with the conflict set active', () => {
 				expect( installedSlugs(), `${ slug } ${ version } could not be downloaded: ${ out }` ).toContain( slug );
 				installedHere.push( slug );
 			}
-			wpCli( `plugin activate ${ slug }` );
-			expect( activeSlugs(), `${ slug } ${ version } is not active` ).toContain( slug );
+			const activated = wpCli( `plugin activate ${ slug }`, true );
+			const status = wpCli( `plugin get ${ slug } --field=status`, true ).trim();
+			expect( status, `${ slug } ${ version } is not active: ${ activated }` ).toMatch( /^active/ );
 		}
 	} );
 
