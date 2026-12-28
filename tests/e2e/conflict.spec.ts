@@ -64,8 +64,8 @@ test.describe( 'F1 with the conflict set active', () => {
 				installedHere.push( slug );
 			}
 			const activated = wpCli( `plugin activate ${ slug }`, true );
-			const status = wpCli( `plugin get ${ slug } --field=status`, true ).trim();
-			expect( status, `${ slug } ${ version } is not active: ${ activated }` ).toMatch( /^active/ );
+			const status = wpCli( `plugin get ${ slug } --format=json`, true ).trim();
+			expect( status, `${ slug } ${ version } is not active: ${ activated }` ).toContain( '"status":"active' );
 		}
 	} );
 
