@@ -1,6 +1,24 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import { setPluginStatus } from './utils/main-flow';
-import { clearDebugLog, ourLogLines, readDebugLog, wpCli } from './utils/debug-log';
+import { execFileSync } from 'node:child_process';
+import { clearDebugLog, ourLogLines, readDebugLog } from './utils/debug-log';
+
+// WP-CLI inside the site's folder (bin/check sets PERFDUP_WP_ROOT). Unlike utils' wpCli it keeps stderr, so a
+// failure says why. With allowFail, a failing command returns its output instead of throwing.
+function wpCli( command: string, allowFail = false ): string {
+	try {
+		return execFileSync( 'sh', [ '-c', `wp ${ command } 2>&1` ], {
+			encoding: 'utf8',
+			cwd: process.env.PERFDUP_WP_ROOT,
+		} );
+	} catch ( error ) {
+		const out = String( ( error as { stdout?: string } ).stdout ?? error );
+		if ( allowFail ) {
+			return out;
+		}
+		throw new Error( `wp ${ command } failed: ${ out }` );
+	}
+}
 
 // The conflict set (SPEC §11): the plugins the SPEC names, each pinned to the version wordpress.org served
 // when this spec was written. Raise a pin in SPEC §11 and here together.
@@ -14,11 +32,11 @@ const installedHere: string[] = [];
 const madeIds: number[] = [];
 
 function activeSlugs(): string[] {
-	return wpCli( 'plugin list --status=active --field=name' ).split( '\n' ).map( ( s ) => s.trim() );
+	return wpCli( 'plugin list --status=active --field=name' ).split( '\n' ).map( ( s ) => s.trim() ).filter( Boolean );
 }
 
 function installedSlugs(): string[] {
-	return wpCli( 'plugin list --field=name' ).split( '\n' ).map( ( s ) => s.trim() );
+	return wpCli( 'plugin list --field=name' ).split( '\n' ).map( ( s ) => s.trim() ).filter( Boolean );
 }
 
 function makePost( type: 'page' | 'product', title: string ): number {
@@ -38,24 +56,23 @@ test.describe( 'F1 with the conflict set active', () => {
 	test.beforeAll( () => {
 		for ( const { slug, version } of CONFLICT_SET ) {
 			if ( ! installedSlugs().includes( slug ) ) {
-				wpCli( `plugin install ${ slug } --version=${ version }` );
-				if ( installedSlugs().includes( slug ) ) {
-					installedHere.push( slug );
-				}
+				const out = wpCli( `plugin install ${ slug } --version=${ version }`, true );
+				expect( installedSlugs(), `${ slug } ${ version } could not be downloaded: ${ out }` ).toContain( slug );
+				installedHere.push( slug );
 			}
 			wpCli( `plugin activate ${ slug }` );
-			expect( activeSlugs(), `${ slug } ${ version } could not be downloaded and activated` ).toContain( slug );
+			expect( activeSlugs(), `${ slug } ${ version } is not active` ).toContain( slug );
 		}
 	} );
 
 	test.afterAll( () => {
 		for ( const id of madeIds.splice( 0 ) ) {
-			wpCli( `post delete ${ id } --force` );
+			wpCli( `post delete ${ id } --force`, true );
 		}
 		for ( const { slug } of CONFLICT_SET.slice().reverse() ) {
 			if ( installedHere.includes( slug ) ) {
-				wpCli( `plugin deactivate ${ slug }` );
-				wpCli( `plugin delete ${ slug }` );
+				wpCli( `plugin deactivate ${ slug }`, true );
+				wpCli( `plugin delete ${ slug }`, true );
 			}
 		}
 	} );
