@@ -1,6 +1,6 @@
 {
 	"name": "performant-web/performant-duplicate-page",
-	"description": "Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices and changes nothing else.",
+	"description": "Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices (except when your site can't run it) and changes nothing else.",
 	"type": "wordpress-plugin",
 	"license": "GPL-2.0-or-later",
 	"require": {
