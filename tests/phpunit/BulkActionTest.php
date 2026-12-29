@@ -100,6 +100,38 @@ class BulkActionTest extends WP_UnitTestCase {
 		$this->assertCount( 1, $this->drafts() );
 	}
 
+	public function test_subscriber_hand_built_request_creates_nothing() {
+		$editor = self::factory()->user->create( array( 'role' => 'editor' ) );
+		$id     = self::factory()->post->create(
+			array(
+				'post_author' => $editor,
+				'post_status' => 'publish',
+			)
+		);
+		$this->user( 'subscriber' );
+		$before = $this->count_posts();
+
+		$this->bulk( array( $id ) );
+
+		$this->assertSame( $before, $this->count_posts() );
+		$this->assertCount( 0, $this->drafts() );
+	}
+
+	public function test_empty_selection_creates_nothing_and_returns_the_draft_list() {
+		$this->user( 'editor' );
+		self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$before = $this->count_posts();
+
+		$url = $this->bulk( array() );
+
+		$this->assertSame( $before, $this->count_posts() );
+		$this->assertStringContainsString( 'edit.php', $url );
+		$this->assertStringContainsString( 'post_status=draft', $url );
+		foreach ( array( 'admin_notices', 'network_admin_notices', 'all_admin_notices' ) as $hook ) {
+			$this->assertSame( array(), $this->plugin_callbacks_on( $hook ), $hook );
+		}
+	}
+
 	public function test_trashed_post_is_skipped() {
 		$this->user( 'editor' );
 		$id = self::factory()->post->create( array( 'post_status' => 'trash' ) );
