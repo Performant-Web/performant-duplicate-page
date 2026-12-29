@@ -57,12 +57,12 @@ Public facts from each plugin's wordpress.org page and API, read 2026-12-25.
 | "Clone" link under the title in the posts list | v0.1 | F1 |
 | Copy of any post type | v0.1: posts, pages and public custom post types, products included | F1, F3 |
 | "New Draft" link (copy and open it) | v0.1: our one link is "Duplicate", which makes the draft and opens it in the editor | F1 |
-| Bulk "Clone" in Bulk Actions | later (§7) | not in v0.1 |
+| Bulk "Clone" in Bulk Actions | in 0.1.0 (§7) | in 0.1.0 |
 | Link on the edit screen ("Copy to a new draft") | v0.1: an entry in the block editor's post menu | F2 |
 | Link in the admin bar | not doing: no admin-bar items (design-guidance 6) | §6 |
 | Template tag to clone from the front end | not doing: no front-end code | §6 |
 | Settings for roles, post types and what to copy | not doing: WordPress capabilities decide who; defaults copy everything safely (design-guidance 13) | F4 |
-| Bulk "Clone" in Bulk Actions (the later row above, built in v0.2) | **v0.2**: a "Duplicate" entry in Bulk Actions on every list that has the row link; every copy a draft | F7 |
+| Bulk "Clone" in Bulk Actions (the row above, built in v0.2) | **0.1.0** (built in v0.2): a "Duplicate" entry in Bulk Actions on every list that has the row link; every copy a draft | F7 |
 
 ## 5. Search keywords
 
@@ -98,11 +98,10 @@ Each has a test in §12.
 | Copy status always draft | yes |
 | WooCommerce product copy (SKU blanked) | yes |
 | Settings page | no |
-| WP-CLI `wp perfdup duplicate <id>` | no, later |
-| Bulk "Duplicate" in the posts list's Bulk Actions menu | **v0.2** |
-| WP-CLI `wp perfdup duplicate <id>...` (the later row above, built in v0.2) | **v0.2** |
+| Bulk "Duplicate" in the posts list's Bulk Actions menu | yes, shipped in 0.1.0 (built in v0.2) |
+| WP-CLI `wp perfdup duplicate <id>...` | yes, shipped in 0.1.0 (built in v0.2) |
 
-**Shipped status:** the 0.1.0 code includes the v0.2 rows above (bulk duplicate and WP-CLI), so the first release has them; `readme.txt` describes both. Nothing else in this table changes.
+**Shipped status:** the first release is 0.1.0 and includes the two v0.2 rows above (bulk duplicate and WP-CLI), as decided in #78 (factory#1208); `readme.txt` describes both. Nothing else in this table changes.
 
 **Not doing (v1), and why:** bulk duplicate and a rewrite-and-replace workflow (not needed for the basic job); copying between sites on multisite; copying comments; copying attachments' files (the copy points to the same media); a settings page, admin-bar link and front-end tag (see §4).
 
