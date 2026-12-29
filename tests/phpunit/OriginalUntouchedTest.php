@@ -59,7 +59,20 @@ class OriginalUntouchedTest extends WP_UnitTestCase {
 			$ids[ $id ] = $this->snapshot( $id );
 		}
 
-		BulkAction::handle( 'x', 'perfdup_duplicate', array_keys( $ids ) );
+		// The handler redirects and exits; stop the redirect so the test can read the originals after the run.
+		$stop = static function () {
+			throw new \Exception( 'redirect' );
+		};
+		add_filter( 'wp_redirect', $stop );
+		try {
+			BulkAction::handle( 'x', 'perfdup_duplicate', array_keys( $ids ) );
+		} catch ( \Exception $e ) {
+			if ( 'redirect' !== $e->getMessage() ) {
+				throw $e;
+			}
+		} finally {
+			remove_filter( 'wp_redirect', $stop );
+		}
 
 		foreach ( $ids as $id => $before ) {
 			$this->assertSame( $before, $this->snapshot( $id ) );
