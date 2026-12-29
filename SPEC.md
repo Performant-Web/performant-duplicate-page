@@ -249,7 +249,7 @@ Install stores `perfdup_version`. Upgrade: no stored data to migrate; the versio
 
 ## 15. Open questions
 
-1. Variable products: the research did not test how variations should copy (new variation posts, or none). The developer tests in WooCommerce and records the result; if variations cannot be copied safely, the copy has no variations and the readme says so. Resolved by the developer.
+1. Variable products: the research did not test how variations should copy (new variation posts, or none). The developer tests in WooCommerce and records the result; if variations cannot be copied safely, the copy has no variations and the readme says so. Resolved: the copy has no variations; tested in `ProductTest` (`test_variable_product_copy_has_no_variations`: the copy of a variable product with two variations has none, and the original keeps both and its SKU), with WooCommerce 11.4.1 active, in the dev stack on 2026-12-29 and in the `woocommerce` dev-check job (#28).
 2. Which page builders keep layouts outside post meta, and so are not copied by meta copy. The developer tests Elementor and the block editor, and lists what was tested. Resolved by the developer.
 3. Whether the permalink claim (P1) reproduces on the leaders: not tested; our test only proves we never flush.
 4. The competitors' one-star review bodies and the free feature list of the third competitor were not read.
