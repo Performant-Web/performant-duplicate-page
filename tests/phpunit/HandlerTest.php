@@ -104,6 +104,12 @@ class HandlerTest extends WP_UnitTestCase {
 		$this->author_id = self::factory()->user->create( array( 'role' => 'author' ) );
 	}
 
+	public function tear_down() {
+		unregister_post_type( 'perfdup_private' );
+		unregister_post_type( 'perfdup_no_ui' );
+		parent::tear_down();
+	}
+
 	public function test_no_nonce() {
 		$this->refused( self::factory()->user->create( array( 'role' => 'editor' ) ), 403, null );
 	}
@@ -127,6 +133,44 @@ class HandlerTest extends WP_UnitTestCase {
 
 	public function test_author_on_anothers_post() {
 		$this->refused( self::factory()->user->create( array( 'role' => 'author' ) ), 403, 0 );
+	}
+
+	public function test_administrator_on_a_non_public_type_is_refused() {
+		register_post_type(
+			'perfdup_private',
+			array(
+				'public'  => false,
+				'show_ui' => true,
+			)
+		);
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$id    = self::factory()->post->create(
+			array(
+				'post_type'   => 'perfdup_private',
+				'post_author' => $this->author_id,
+			)
+		);
+
+		$this->refused( $admin, 403, 0, $id );
+	}
+
+	public function test_administrator_on_a_type_without_admin_ui_is_refused() {
+		register_post_type(
+			'perfdup_no_ui',
+			array(
+				'public'  => true,
+				'show_ui' => false,
+			)
+		);
+		$admin = self::factory()->user->create( array( 'role' => 'administrator' ) );
+		$id    = self::factory()->post->create(
+			array(
+				'post_type'   => 'perfdup_no_ui',
+				'post_author' => $this->author_id,
+			)
+		);
+
+		$this->refused( $admin, 403, 0, $id );
 	}
 
 	public function test_unknown_post() {
