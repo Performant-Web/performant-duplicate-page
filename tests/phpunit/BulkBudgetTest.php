@@ -110,6 +110,33 @@ class BulkBudgetTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * Run the bulk handler and return the redirect it sends: the handler redirects and exits, so the redirect is stopped here.
+	 *
+	 * @param int[] $ids The ticked post ids.
+	 * @return string
+	 * @throws \Exception When the handler dies for a reason other than the redirect this helper stops.
+	 */
+	private function run_bulk( array $ids ): string {
+		$redirected = '';
+		$stop       = static function ( $location ) use ( &$redirected ) {
+			$redirected = $location;
+			throw new \Exception( 'redirect' );
+		};
+		add_filter( 'wp_redirect', $stop );
+		try {
+			BulkAction::handle( 'sendback', 'perfdup_duplicate', $ids );
+		} catch ( \Exception $e ) {
+			if ( 'redirect' !== $e->getMessage() ) {
+				throw $e;
+			}
+		} finally {
+			remove_filter( 'wp_redirect', $stop );
+		}
+
+		return $redirected;
+	}
+
 	public function test_twenty_posts_stay_within_the_per_post_budget() {
 		$this->sign_in( 'editor' );
 		$ids = array();
@@ -130,7 +157,7 @@ class BulkBudgetTest extends WP_UnitTestCase {
 		);
 		$bulk   = $this->queries(
 			function () use ( $ids ) {
-				BulkAction::handle( 'sendback', 'perfdup_duplicate', $ids );
+				$this->run_bulk( $ids );
 			}
 		);
 
@@ -153,7 +180,7 @@ class BulkBudgetTest extends WP_UnitTestCase {
 		$this->sign_in( 'author' );
 		$before = $this->count_all();
 
-		$url = BulkAction::handle( 'sendback', 'perfdup_duplicate', $ids );
+		$url = $this->run_bulk( $ids );
 
 		$this->assertSame( $before, $this->count_all() );
 		$this->assertSame( array(), $this->drafts() );
@@ -167,7 +194,7 @@ class BulkBudgetTest extends WP_UnitTestCase {
 			$this->make_post( 5000, 0, 0, 'Big B' ),
 		);
 
-		BulkAction::handle( 'sendback', 'perfdup_duplicate', $ids );
+		$this->run_bulk( $ids );
 
 		$copies = $this->drafts();
 		$this->assertCount( 2, $copies );
@@ -188,7 +215,7 @@ class BulkBudgetTest extends WP_UnitTestCase {
 		}
 
 		$started = microtime( true );
-		BulkAction::handle( 'sendback', 'perfdup_duplicate', $ids );
+		$this->run_bulk( $ids );
 		$seconds = microtime( true ) - $started;
 
 		// STDERR, not output: PHPUnit fails a test that prints, and the PR quotes this number (SPEC §15 item 5).

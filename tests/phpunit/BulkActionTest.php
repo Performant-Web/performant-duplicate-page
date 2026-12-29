@@ -56,8 +56,59 @@ class BulkActionTest extends WP_UnitTestCase {
 		);
 	}
 
-	private function bulk( array $ids, string $action = 'perfdup_duplicate' ) {
-		return BulkAction::handle( 'sendback', $action, $ids );
+	/**
+	 * Run the handler and return where it sent the user: the redirect location, or the value handle() returned
+	 * when it did not redirect (another plugin's action).
+	 *
+	 * @param int[]  $ids    The ticked post ids.
+	 * @param string $action The chosen bulk action.
+	 * @return string
+	 * @throws \Exception When the handler dies for a reason other than the redirect this helper stops.
+	 */
+	private function bulk( array $ids, string $action = 'perfdup_duplicate' ): string {
+		$redirected = null;
+		$stop       = static function ( $location ) use ( &$redirected ) {
+			$redirected = $location;
+			throw new \Exception( 'redirect' );
+		};
+		add_filter( 'wp_redirect', $stop );
+		$this->redirect_host_checks = 0;
+		$count                      = function ( $hosts ) {
+			++$this->redirect_host_checks;
+			return $hosts;
+		};
+		add_filter( 'allowed_redirect_hosts', $count );
+
+		$returned = 'sendback';
+		try {
+			$returned = BulkAction::handle( 'sendback', $action, $ids );
+		} catch ( \Exception $e ) {
+			if ( 'redirect' !== $e->getMessage() ) {
+				throw $e;
+			}
+		} finally {
+			remove_filter( 'wp_redirect', $stop );
+			remove_filter( 'allowed_redirect_hosts', $count );
+		}
+
+		return $redirected ?? $returned;
+	}
+
+	/**
+	 * How many times WordPress checked a redirect's host during the last bulk() run: only wp_safe_redirect does.
+	 *
+	 * @var int
+	 */
+	private $redirect_host_checks = 0;
+
+	public function test_bulk_run_redirects_with_wp_safe_redirect_to_the_draft_list() {
+		$this->user( 'editor' );
+		$id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+
+		$location = $this->bulk( array( $id ) );
+
+		$this->assertSame( admin_url( 'edit.php?post_type=post&post_status=draft' ), $location );
+		$this->assertGreaterThan( 0, $this->redirect_host_checks, 'The redirect must go through wp_safe_redirect.' );
 	}
 
 	public function test_three_posts_give_three_drafts_and_the_draft_list_url() {

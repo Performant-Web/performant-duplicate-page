@@ -47,12 +47,13 @@ final class BulkAction {
 	}
 
 	/**
-	 * Copy the ticked posts, then send the user to the list of drafts.
+	 * Copy the ticked posts, then redirect the user to the list of drafts. Redirects and exits for our action
+	 * (wp_safe_redirect, as Handler does), so core's own redirect is never reached.
 	 *
 	 * @param string $sendback The URL WordPress would redirect to.
 	 * @param string $action   The chosen bulk action.
 	 * @param int[]  $ids      The ticked post ids.
-	 * @return string
+	 * @return string Only for other plugins' actions, which get $sendback back unchanged.
 	 */
 	public static function handle( $sendback, $action, $ids ) {
 		if ( self::KEY !== $action ) {
@@ -74,13 +75,16 @@ final class BulkAction {
 			}
 		}
 
-		return add_query_arg(
-			array(
-				'post_type'   => $type,
-				'post_status' => 'draft',
-			),
-			admin_url( 'edit.php' )
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'post_type'   => $type,
+					'post_status' => 'draft',
+				),
+				admin_url( 'edit.php' )
+			)
 		);
+		exit;
 	}
 
 	/**
