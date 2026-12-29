@@ -88,6 +88,9 @@ class ProductTest extends WP_UnitTestCase {
 		$this->assertSame( 'draft', $copy->post_status );
 		$this->assertSame( '', wc_get_product( $copy->ID )->get_sku() );
 		$this->assertSame( 'ABC', wc_get_product( $original )->get_sku() );
+		// WooCommerce looks SKUs up in this table, so a stale 'ABC' row for the copy would still clash.
+		$this->assertContains( $this->lookup_sku( $copy->ID ), array( '', null ) );
+		$this->assertSame( 'ABC', $this->lookup_sku( $original ) );
 	}
 
 	public function test_variable_product_copy_has_no_variations() {
@@ -110,6 +113,18 @@ class ProductTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->variation_ids( $copy ) );
 		$this->assertCount( 2, $this->variation_ids( $original ) );
 		$this->assertSame( 'PARENT', wc_get_product( $original )->get_sku() );
+	}
+
+	/**
+	 * A product's SKU in wc_product_meta_lookup, or null when it has no row.
+	 *
+	 * @param int $product_id The product id.
+	 * @return string|null
+	 */
+	private function lookup_sku( int $product_id ) {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- a test reading WooCommerce's lookup table directly.
+		return $wpdb->get_var( $wpdb->prepare( "SELECT sku FROM {$wpdb->prefix}wc_product_meta_lookup WHERE product_id = %d", $product_id ) );
 	}
 
 	/**
