@@ -80,6 +80,15 @@ final class Settings {
 	}
 
 	/**
+	 * Has the owner saved the settings yet? Read from the option itself, not the defaults merged over it.
+	 *
+	 * @return bool
+	 */
+	public static function is_saved(): bool {
+		return false !== get_option( self::OPTION, false );
+	}
+
+	/**
 	 * The title suffix, without the joining space. May be empty.
 	 *
 	 * @return string

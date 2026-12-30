@@ -8,6 +8,7 @@
 namespace Performant\DuplicatePage\Tests;
 
 use Performant\DuplicatePage\Copier;
+use Performant\DuplicatePage\Settings;
 use WP_UnitTestCase;
 
 /**
@@ -179,6 +180,44 @@ class CopierTest extends WP_UnitTestCase {
 		$this->assertSame( 'draft', $copy->post_status );
 		$this->assertSame( 'Plain (Copy)', $copy->post_title );
 		$this->assertSame( '', $copy->post_content );
+	}
+
+	public function test_unsaved_settings_keep_the_translated_copy_title() {
+		delete_option( Settings::OPTION );
+		$id = self::factory()->post->create( array( 'post_title' => 'Plain' ) );
+		$this->assertSame( 'Plain (Copy)', get_post( $this->copy( $id ) )->post_title );
+	}
+
+	public function test_saved_suffix_is_added_after_a_space() {
+		update_option( Settings::OPTION, array( 'suffix' => 'v2' ) );
+		$id = self::factory()->post->create( array( 'post_title' => 'Plain' ) );
+		$this->assertSame( 'Plain v2', get_post( $this->copy( $id ) )->post_title );
+	}
+
+	public function test_saved_empty_suffix_keeps_the_original_title() {
+		update_option( Settings::OPTION, array( 'suffix' => '' ) );
+		$id = self::factory()->post->create( array( 'post_title' => 'Plain' ) );
+		$this->assertSame( 'Plain', get_post( $this->copy( $id ) )->post_title );
+	}
+
+	public function test_saved_suffix_keeps_quotes_and_emoji() {
+		update_option( Settings::OPTION, array( 'suffix' => '"v2" 🎉' ) );
+		$title = 'It\'s "quoted" \\ 🎉';
+		$id    = self::factory()->post->create( array( 'post_title' => wp_slash( $title ) ) );
+		$this->assertSame( $title . ' "v2" 🎉', get_post( $this->copy( $id ) )->post_title );
+	}
+
+	public function test_copy_title_filter_runs_after_the_suffix() {
+		update_option( Settings::OPTION, array( 'suffix' => 'v2' ) );
+		add_filter(
+			'perfdup_copy_title',
+			static function ( $title ) {
+				return strtoupper( $title );
+			}
+		);
+		$id = self::factory()->post->create( array( 'post_title' => 'Plain' ) );
+		$this->assertSame( 'PLAIN V2', get_post( $this->copy( $id ) )->post_title );
+		remove_all_filters( 'perfdup_copy_title' );
 	}
 
 	public function test_query_budget() {
