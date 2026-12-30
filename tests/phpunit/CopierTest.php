@@ -190,25 +190,14 @@ class CopierTest extends WP_UnitTestCase {
 		wp_set_object_terms( $id, self::factory()->tag->create_many( 5 ), 'post_tag' );
 
 		$tables = array( $wpdb->postmeta, $wpdb->terms, $wpdb->term_taxonomy, $wpdb->term_relationships );
-		$writes = 0;
-		$reads  = array();
-		$count  = function ( $sql ) use ( &$writes, &$reads, $tables ) {
-			// SPEC §10: a write is an INSERT, UPDATE or DELETE on the meta or term tables; every other query is a read.
-			if ( preg_match( '/^\s*(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+`?(\w+)`?/i', $sql, $m ) && in_array( $m[1], $tables, true ) ) {
-				++$writes;
-			} else {
-				$reads[] = $sql;
-			}
-			return $sql;
-		};
-		add_filter( 'query', $count );
+		$budget = new QueryBudget( $tables );
+		add_filter( 'query', array( $budget, 'count' ) );
 		$start = $wpdb->num_queries;
 		$this->copy( $id );
 		$total = $wpdb->num_queries - $start;
-		remove_filter( 'query', $count );
+		remove_filter( 'query', array( $budget, 'count' ) );
 
-		$message = sprintf( "Total %d, writes %d, reads %d:\n%s", $total, $writes, count( $reads ), implode( "\n", $reads ) );
 		// SPEC §10: 41 reads measured, mostly core's own (wp_insert_post, slug checks, term API); 45 leaves headroom.
-		$this->assertLessThanOrEqual( 45, count( $reads ), $message );
+		$this->assertLessThanOrEqual( 45, count( $budget->reads ), $budget->report( $total ) );
 	}
 }
