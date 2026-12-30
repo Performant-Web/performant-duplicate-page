@@ -42,6 +42,9 @@ If an id cannot be copied, for example because it does not exist or is in the tr
 
 == Changelog ==
 
+= Unreleased =
+* Deleting the plugin also removes its settings option (`perfdup_settings`) on every site of a network.
+
 = 0.1.0 =
 * First release. Copies a post, page or product as a draft and opens the copy in the editor. The original is never changed.
 * "Duplicate" link under each row of the Posts, Pages and custom post type lists, for the posts you may copy.

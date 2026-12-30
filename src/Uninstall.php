@@ -8,18 +8,18 @@
 namespace Performant\DuplicatePage;
 
 /**
- * Deletes the version option, the only thing the plugin stores, on every site (SPEC §14).
+ * Deletes the options the plugin stores, on every site (SPEC §14).
  *
  * Copies the plugin made are ordinary posts the user owns: they stay.
  */
 final class Uninstall {
 
 	/**
-	 * Delete the version option on this site, or on every site of a network.
+	 * Delete the version and settings options on this site, or on every site of a network.
 	 */
 	public static function run(): void {
 		if ( ! is_multisite() ) {
-			delete_option( Plugin::VERSION_OPTION );
+			self::delete_options();
 			return;
 		}
 
@@ -31,8 +31,16 @@ final class Uninstall {
 		);
 		foreach ( $site_ids as $site_id ) {
 			switch_to_blog( (int) $site_id );
-			delete_option( Plugin::VERSION_OPTION );
+			self::delete_options();
 			restore_current_blog();
 		}
+	}
+
+	/**
+	 * Delete the plugin's options on the current site. Deleting an option that was never saved does nothing.
+	 */
+	private static function delete_options(): void {
+		delete_option( Plugin::VERSION_OPTION );
+		delete_option( Settings::OPTION );
 	}
 }

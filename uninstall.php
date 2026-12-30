@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall: deletes the version option on every site; copies stay (SPEC §14).
+ * Uninstall: deletes the version and settings options on every site; copies stay (SPEC §14).
  *
  * @package Performant\DuplicatePage
  */

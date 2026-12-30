@@ -9,6 +9,7 @@ namespace Performant\DuplicatePage\Tests;
 
 use Performant\DuplicatePage\Copier;
 use Performant\DuplicatePage\Plugin;
+use Performant\DuplicatePage\Settings;
 use Performant\DuplicatePage\Uninstall;
 use WP_UnitTestCase;
 
@@ -30,6 +31,44 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertIsInt( $copy );
 		$this->assertSame( 'draft', get_post_status( $copy ) );
 		$this->assertSame( 'publish', get_post_status( $original ) );
+	}
+
+	public function test_uninstall_removes_the_settings_option_too() {
+		update_option( Settings::OPTION, array( 'post_types' => array( 'post' ) ), false );
+		Plugin::activate();
+
+		Uninstall::run();
+
+		$this->assertSame( array(), $this->perfdup_option_names() );
+	}
+
+	public function test_uninstall_with_no_saved_settings_still_removes_the_version() {
+		Plugin::activate();
+		$this->assertFalse( get_option( Settings::OPTION, false ) );
+
+		Uninstall::run();
+
+		$this->assertFalse( get_option( Plugin::VERSION_OPTION ) );
+		$this->assertSame( array(), $this->perfdup_option_names() );
+	}
+
+	public function test_multisite_uninstall_removes_the_settings_on_every_site() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$second = self::factory()->blog->create();
+		update_option( Settings::OPTION, array( 'post_types' => array( 'post' ) ), false );
+		switch_to_blog( $second );
+		update_option( Settings::OPTION, array( 'post_types' => array( 'page' ) ), false );
+		restore_current_blog();
+
+		Uninstall::run();
+
+		$this->assertFalse( get_option( Settings::OPTION, false ) );
+		switch_to_blog( $second );
+		$left = get_option( Settings::OPTION, false );
+		restore_current_blog();
+		$this->assertFalse( $left );
 	}
 
 	public function test_uninstall_php_runs_the_routine() {
