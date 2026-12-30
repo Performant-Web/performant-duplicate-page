@@ -104,6 +104,9 @@ final class CliCommand {
 		if ( 'trash' === $post->post_status ) {
 			return 'it is in the trash.';
 		}
+		if ( ! Settings::allows_type( $post->post_type ) ) {
+			return 'its post type is not enabled in Settings → Duplicate Page.';
+		}
 		if ( ! Permissions::can_duplicate( $post ) ) {
 			return 'you may not duplicate it.';
 		}

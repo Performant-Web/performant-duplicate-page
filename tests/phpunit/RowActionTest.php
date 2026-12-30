@@ -8,6 +8,7 @@
 namespace Performant\DuplicatePage\Tests;
 
 use Performant\DuplicatePage\RowAction;
+use Performant\DuplicatePage\Settings;
 use WP_Post;
 use WP_UnitTestCase;
 
@@ -172,6 +173,8 @@ class RowActionTest extends WP_UnitTestCase {
 	 * SPEC §10: the list adds no queries per row beyond the capability checks.
 	 */
 	public function test_fifty_rows_add_no_queries_beyond_the_checks() {
+		// With the settings saved they are read from the autoloaded options, as on a real site: no query per row.
+		update_option( Settings::OPTION, array( 'post_types' => array( 'post' ) ) );
 		$editor = $this->editor();
 		wp_set_current_user( $editor );
 		$rows = array_map( 'get_post', self::factory()->post->create_many( 50, array( 'post_status' => 'publish' ) ) );
