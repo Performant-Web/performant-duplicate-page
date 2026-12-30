@@ -104,7 +104,11 @@ final class Settings {
 	 * @return bool
 	 */
 	public static function allows_type( string $type ): bool {
-		return in_array( $type, (array) self::get()['post_types'], true ) && in_array( $type, self::editable_types(), true );
+		self::get();
+		// Types registered after the first read still count when the owner never chose, so the default is not cached.
+		$chosen = is_array( self::$raw ) && isset( self::$raw['post_types'] ) ? (array) self::$raw['post_types'] : self::editable_types();
+
+		return in_array( $type, $chosen, true ) && in_array( $type, self::editable_types(), true );
 	}
 
 	/**

@@ -37,6 +37,11 @@ final class Permissions {
 			return false;
 		}
 
+		// The Settings → Post types choice is applied here, once, for every entry point (SPEC §8 F10).
+		if ( ! Settings::allows_type( $post->post_type ) ) {
+			return false;
+		}
+
 		$user = $user_id ?? get_current_user_id();
 
 		return user_can( $user, 'edit_post', $post->ID ) && user_can( $user, $type->cap->create_posts );
