@@ -36,6 +36,8 @@ final class Plugin {
 		// The option is not autoloaded, so reading it costs a query: do it on the Plugins screen, not on every admin request.
 		add_action( 'load-plugins.php', array( self::class, 'check_version' ) );
 		Handler::register();
+		// The settings screen and the setting: admin only, nothing on the front end (SPEC §9).
+		Settings::register();
 		CliCommand::register();
 		// Product rules exist only when WooCommerce is active; without it, products are plain posts (SPEC §9).
 		if ( class_exists( 'WooCommerce' ) ) {
