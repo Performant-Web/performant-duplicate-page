@@ -9,6 +9,7 @@ namespace Performant\DuplicatePage\Tests;
 
 use Performant\DuplicatePage\Copier;
 use Performant\DuplicatePage\Plugin;
+use Performant\DuplicatePage\Settings;
 use Performant\DuplicatePage\Uninstall;
 use WP_UnitTestCase;
 
@@ -23,6 +24,7 @@ class UninstallTest extends WP_UnitTestCase {
 		$original = self::factory()->post->create( array( 'post_title' => 'Kept' ) );
 		$copy     = Copier::copy( get_post( $original ) );
 		Plugin::activate();
+		update_option( Settings::OPTION, array( 'status' => 'pending' ) );
 
 		Uninstall::run();
 
@@ -58,6 +60,34 @@ class UninstallTest extends WP_UnitTestCase {
 		$this->assertFalse( get_option( Plugin::VERSION_OPTION ) );
 		switch_to_blog( $second );
 		$left = get_option( Plugin::VERSION_OPTION );
+		restore_current_blog();
+		$this->assertFalse( $left );
+	}
+
+	public function test_uninstall_without_saved_settings_still_removes_the_version() {
+		Plugin::activate();
+		delete_option( Settings::OPTION );
+
+		Uninstall::run();
+
+		$this->assertFalse( get_option( Plugin::VERSION_OPTION ) );
+	}
+
+	public function test_multisite_uninstall_removes_the_settings_on_every_site() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$second = self::factory()->blog->create();
+		update_option( Settings::OPTION, array( 'status' => 'pending' ) );
+		switch_to_blog( $second );
+		update_option( Settings::OPTION, array( 'status' => 'pending' ) );
+		restore_current_blog();
+
+		Uninstall::run();
+
+		$this->assertFalse( get_option( Settings::OPTION ) );
+		switch_to_blog( $second );
+		$left = get_option( Settings::OPTION );
 		restore_current_blog();
 		$this->assertFalse( $left );
 	}

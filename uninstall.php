@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall: deletes the version option on every site; copies stay (SPEC §14).
+ * Uninstall: deletes the version and settings options on every site; copies stay (SPEC §14).
  *
  * @package Performant\DuplicatePage
  */
@@ -19,6 +19,7 @@ if ( ! Performant\DuplicatePage\Requirements::are_met( PHP_VERSION, get_bloginfo
 }
 
 require_once __DIR__ . '/src/Plugin.php';
+require_once __DIR__ . '/src/Settings.php';
 require_once __DIR__ . '/src/Uninstall.php';
 
 Performant\DuplicatePage\Uninstall::run();
