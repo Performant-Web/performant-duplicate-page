@@ -8,7 +8,8 @@ const PLUGIN = 'performant-duplicate-page/performant-duplicate-page';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+// Settings → Duplicate Page (SPEC §9 component 13, added by #109).
+const OURS: Entry[] = [ { key: 'options-general.php → options-general.php?page=perfdup-settings', label: 'Duplicate Page' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );
