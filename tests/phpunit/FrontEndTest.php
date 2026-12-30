@@ -44,6 +44,22 @@ class FrontEndTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->plugin_callbacks_on( 'wp_enqueue_scripts' ) );
 	}
 
+	public function test_a_logged_in_request_enqueues_none_of_ours() {
+		Plugin::boot();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'editor' ) ) );
+		$id = self::factory()->post->create( array( 'post_status' => 'publish' ) );
+		$this->go_to( get_permalink( $id ) );
+
+		// phpcs:disable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Firing core's front-end hooks.
+		do_action( 'wp_enqueue_scripts' );
+		require_once ABSPATH . WPINC . '/class-wp-admin-bar.php';
+		do_action( 'admin_bar_menu', new \WP_Admin_Bar() );
+		// phpcs:enable WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
+
+		$this->assertSame( array(), $this->our_handles( wp_scripts()->queue ) );
+		$this->assertSame( array(), $this->our_handles( wp_styles()->queue ) );
+	}
+
 	/**
 	 * The handles that start with our prefix.
 	 *
