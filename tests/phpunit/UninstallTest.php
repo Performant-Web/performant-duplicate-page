@@ -1,6 +1,6 @@
 <?php
 /**
- * Uninstall: the version option goes, the copies stay (SPEC §14, §12 P6).
+ * Uninstall: the version and settings options go, the copies stay (SPEC §14, §12 P6).
  *
  * @package Performant\DuplicatePage
  */
@@ -9,6 +9,7 @@ namespace Performant\DuplicatePage\Tests;
 
 use Performant\DuplicatePage\Copier;
 use Performant\DuplicatePage\Plugin;
+use Performant\DuplicatePage\Settings;
 use Performant\DuplicatePage\Uninstall;
 use WP_UnitTestCase;
 
@@ -23,6 +24,8 @@ class UninstallTest extends WP_UnitTestCase {
 		$original = self::factory()->post->create( array( 'post_title' => 'Kept' ) );
 		$copy     = Copier::copy( get_post( $original ) );
 		Plugin::activate();
+		update_option( Settings::OPTION, array( 'status' => 'pending' ) );
+		$this->assertSame( array( Settings::OPTION, Plugin::VERSION_OPTION ), $this->perfdup_option_names() );
 
 		Uninstall::run();
 
@@ -38,9 +41,40 @@ class UninstallTest extends WP_UnitTestCase {
 			define( 'WP_UNINSTALL_PLUGIN', 'performant-duplicate-page/performant-duplicate-page.php' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- Core's constant, as uninstall_plugin() defines it.
 		}
 
+		update_option( Settings::OPTION, array( 'status' => 'pending' ) );
+
 		include dirname( __DIR__, 2 ) . '/uninstall.php';
 
 		$this->assertFalse( get_option( Plugin::VERSION_OPTION ) );
+		$this->assertFalse( get_option( Settings::OPTION ) );
+	}
+
+	public function test_uninstall_without_saved_settings_still_removes_the_version() {
+		Plugin::activate();
+		delete_option( Settings::OPTION );
+
+		Uninstall::run();
+
+		$this->assertSame( array(), $this->perfdup_option_names() );
+	}
+
+	public function test_multisite_uninstall_removes_the_settings_on_every_site() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only.' );
+		}
+		$second = self::factory()->blog->create();
+		update_option( Settings::OPTION, array( 'status' => 'pending' ) );
+		switch_to_blog( $second );
+		update_option( Settings::OPTION, array( 'suffix' => 'Copy' ) );
+		restore_current_blog();
+
+		Uninstall::run();
+
+		$this->assertFalse( get_option( Settings::OPTION ) );
+		switch_to_blog( $second );
+		$left = get_option( Settings::OPTION );
+		restore_current_blog();
+		$this->assertFalse( $left );
 	}
 
 	public function test_multisite_uninstall_removes_the_option_on_every_site() {
