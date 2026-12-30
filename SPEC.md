@@ -6,7 +6,7 @@
 | Slug | `performant-duplicate-page` (free on WordPress.org: yes, checked 2026-12-25; recheck before the repo is created) |
 | Status | approved 2026-12-25 |
 | Category | site-health-performance |
-| Last updated | 2026-12-28 |
+| Last updated | 2026-12-29 |
 | Minimum versions | WordPress 6.8, PHP 8.0 (factory `research/PRODUCTION_PROFILE.md`) |
 | Research | factory `research/performant-duplicate-page.md` |
 | Prefix | `perfdup_` (hooks, options); namespace `Performant\DuplicatePage` |
@@ -34,9 +34,9 @@ Titles of one-star reviews, first page, read 2026-12-25 (bodies not read; see §
 | P1 | "Messed up my permalinks" | [reviews](https://wordpress.org/support/plugin/duplicate-page/reviews/?filter=1) | We never flush rewrite rules or touch permalink settings |
 | P2 | "Slows down my entire website"; "Duped pages extremely slow to load" | same | No front-end code, no assets, no queries on page loads |
 | P3 | "Duplicate Post Draft made Original Published Post 404 Error"; "Lost pages" | [reviews](https://wordpress.org/support/plugin/duplicate-post/reviews/?filter=1) | The original is never written to; the copy is always a new draft |
-| P4 | "Adds bloating undismissable notices"; "Annoying ads"; "Incessant admin notifications" | same | No notices, no ads, no admin-bar items |
+| P4 | "Adds bloating undismissable notices"; "Annoying ads"; "Incessant admin notifications" | same | No notices, no ads, no upsells; the only admin-bar item is a plain tool link for the post being edited (v0.3, F9), never promotion |
 | P5 | "Changed Formatting and Page Settings" | first link | Content, excerpt, taxonomies, meta, template and parent are copied exactly |
-| P6 | "Unable to delete plugin" | first link | Uninstall removes our one option; nothing else was stored |
+| P6 | "Unable to delete plugin" | first link | Uninstall removes our options (the version and the settings, v0.3); nothing else was stored |
 
 ## 4. Competitors and our angle
 
@@ -59,9 +59,10 @@ Public facts from each plugin's wordpress.org page and API, read 2026-12-25.
 | "New Draft" link (copy and open it) | v0.1: our one link is "Duplicate", which makes the draft and opens it in the editor | F1 |
 | Bulk "Clone" in Bulk Actions | in 0.1.0 (§7) | in 0.1.0 |
 | Link on the edit screen ("Copy to a new draft") | v0.1: an entry in the block editor's post menu | F2 |
-| Link in the admin bar | not doing: no admin-bar items (design-guidance 6) | §6 |
+| Link in the admin bar | **v0.3**: "Copy to a new draft" on a single post, page or product, for users who can edit it; a setting turns it off (DECISIONS row 136) | F9 |
 | Template tag to clone from the front end | not doing: no front-end code | §6 |
-| Settings for roles, post types and what to copy | not doing: WordPress capabilities decide who; defaults copy everything safely (design-guidance 13) | F4 |
+| Settings for post types, the copy's status and title suffix | **v0.3**: three settings, defaults keep today's behaviour (DECISIONS row 136: plugin quality above all else) | F9, F10 |
+| Settings for roles and what to copy | not doing: WordPress capabilities decide who; defaults copy everything safely (design-guidance 13) | F4 |
 | Bulk "Clone" in Bulk Actions (the row above, built in v0.2) | **0.1.0** (built in v0.2): a "Duplicate" entry in Bulk Actions on every list that has the row link; every copy a draft | F7 |
 
 ## 5. Search keywords
@@ -79,13 +80,13 @@ How these were chosen: people type "duplicate page" and "duplicate post" (the tw
 Each has a test in §12.
 
 1. Overwrite, republish, trash or otherwise write to the original post, its meta or its terms.
-2. Create a copy with any status except `draft`, whatever the original's status (published, scheduled, private, pending).
+2. Create a copy with any status except `draft`, whatever the original's status (published, scheduled, private, pending). From v0.3 the owner may choose `pending` in the settings (F10); the default stays `draft`, and no setting allows `publish`, `future` or `private`.
 3. Flush rewrite rules, or change any permalink or permalink setting.
-4. Load any script, style or markup on the front end; run any code on front-end requests beyond the plugin's own file loading.
-5. Add an admin notice, an ad, an upsell, an admin-bar item, a dashboard widget or an activation redirect.
+4. Load any script, style or markup on the front end; run any code on front-end requests beyond the plugin's own file loading. The one exception (v0.3, F9): for a logged-in user who can edit the post being viewed, one admin-bar node on a single post, page or product, with no script or style of our own.
+5. Add an admin notice, an ad, an upsell, a dashboard widget or an activation redirect. The one allowed notice is the requirements notice decided in #77. The admin-bar "Copy to a new draft" link (v0.3, F9) is a tool link, not promotion, and is allowed.
 6. Copy edit locks or WooCommerce SKUs; leave a copy with the same SKU as the original.
 7. Create a copy for a user who cannot edit the original or cannot create posts of that type, or for a request without a valid nonce.
-8. Store any option except a version; make any outside request.
+8. Store any option except the version and the v0.3 settings (`perfdup_settings`, F10); make any outside request.
 
 ## 7. Scope
 
@@ -97,15 +98,16 @@ Each has a test in §12.
 | New unique slug; title suffix " (Copy)" | yes |
 | Copy status always draft | yes |
 | WooCommerce product copy (SKU blanked) | yes |
-| Settings page | no |
+| Settings page (Settings → Duplicate Page): copy status, title suffix, post types, admin-bar link | v0.3 (F10) |
+| Admin-bar "Copy to a new draft" on a single post, page or product | v0.3 (F9) |
 | Bulk "Duplicate" in the posts list's Bulk Actions menu | yes, shipped in 0.1.0 (built in v0.2) |
 | WP-CLI `wp perfdup duplicate <id>...` | yes, shipped in 0.1.0 (built in v0.2) |
 
 **Shipped status:** the first release is 0.1.0 and includes the two v0.2 rows above (bulk duplicate and WP-CLI), as decided in #78 (factory#1208); `readme.txt` describes both. Nothing else in this table changes.
 
-**Not doing (v1), and why:** bulk duplicate and a rewrite-and-replace workflow (not needed for the basic job); copying between sites on multisite; copying comments; copying attachments' files (the copy points to the same media); a settings page, admin-bar link and front-end tag (see §4).
+**Not doing (v1), and why:** bulk duplicate and a rewrite-and-replace workflow (not needed for the basic job); copying between sites on multisite; copying comments; copying attachments' files (the copy points to the same media); and a front-end tag (see §4). The settings page and admin-bar link are v0.3 (§7 table, DECISIONS row 136).
 
-**v0.2 scope note:** v0.2 builds the two items marked later above: bulk duplicate and WP-CLI. Where the v0.1 "Not doing (v1)" list names bulk duplicate, v0.2 supersedes it; the rest of that list still stands (rewrite-and-replace, multisite copy, comments, media files, settings page, admin-bar link, front-end tag). v0.2 adds no stored data, no outside request and no dependency.
+**v0.2 scope note:** v0.2 builds the two items marked later above: bulk duplicate and WP-CLI. Where the v0.1 "Not doing (v1)" list names bulk duplicate, v0.2 supersedes it; the rest of that list still stands (rewrite-and-replace, multisite copy, comments, media files, front-end tag). v0.2 adds no stored data, no outside request and no dependency.
 
 ## 8. User flows and acceptance criteria
 
@@ -151,6 +153,17 @@ Each has a test in §12.
    - [ ] Given an id that does not exist, is trashed or is not editable by that user, then the command prints a warning for it, creates nothing for it, goes on with the rest and exits non-zero.
    - [ ] Given no ids, then the command prints its usage and creates nothing.
    - [ ] Given any run, then the original is untouched and the copy is a draft whatever the original's status.
+9. **F9 (v0.3) Admin-bar link:** view or edit a single post, page or product while logged in → click "Copy to a new draft" in the admin bar → land in the editor on the new draft.
+   - [ ] Given a user who can edit the post and the setting on (the default), then the node shows on the front end and on the edit screen, and the click makes the same copy as F1.
+   - [ ] Given a user who cannot edit the post, a post type outside the chosen types, an archive, the setting off, or a logged-out visitor, then no node shows.
+   - [ ] Given the node, then it loads no script or style of ours and adds no query for a logged-out visitor; the nonce and capability rules of F1 apply.
+10. **F10 (v0.3) Settings:** open Settings → Duplicate Page (users with `manage_options`) → change the copy's status, title suffix, post types or admin-bar link → save.
+   - [ ] Given defaults, then copies are `draft`, titled "<title> (Copy)", for all editable types, with the admin-bar link on: exactly today's behaviour.
+   - [ ] Given status `pending`, then every copy (list, editor, bulk, admin bar, WP-CLI) is `pending`; any other stored value falls back to `draft`, and no copy is ever `publish`, `future` or `private`.
+   - [ ] Given an empty suffix, then the copy has the original's title; given a suffix, then it is used (escaped on output, up to 40 characters, plain text).
+   - [ ] Given a restricted list of post types, then the row link, bulk entry, editor entry and admin-bar link show only for those types, and a hand-built request for another type creates nothing.
+   - [ ] Given the plugin is uninstalled, then `perfdup_settings` is deleted.
+   - [ ] Given a request without `manage_options` or a valid nonce, then nothing is saved.
 
 ## 9. Design
 
@@ -164,17 +177,20 @@ Each has a test in §12.
   7. `MetaCopier`: copies meta with the skip list and the filter `perfdup_skip_meta_keys`.
   8. `TermCopier`: copies terms for every taxonomy of the post type.
   9. `ProductRules`: blanks the SKU for WooCommerce products; runs only when WooCommerce is active.
-  10. `Uninstall`: deletes the version option.
+  10. `Uninstall`: deletes the version option and the settings option.
   11. **(v0.2)** `BulkAction`: adds "Duplicate" to the `bulk_actions-edit-{type}` filter of every type that shows the row link and handles `handle_bulk_actions-edit-{type}`: checks the bulk nonce, asks `Permissions` per post, calls `Copier` for each allowed post, redirects to the list filtered to drafts; depends on `Permissions`, `Copier`.
   12. **(v0.2)** `CliCommand`: the `wp perfdup duplicate` command, registered only when `WP_CLI` is defined; refuses to run without a current user; asks `Permissions` per id, calls `Copier`; depends on `Permissions`, `Copier`.
+  13. **(v0.3)** `Settings`: reads the one settings array (`perfdup_settings`, autoloaded) and registers the screen under Settings → Duplicate Page with the Settings API; capability `manage_options`; every value is sanitised against a fixed list. `Copier`, `RowAction`, `BulkAction` and `EditorMenu` read it through `Settings`.
+  14. **(v0.3)** `AdminBar`: adds the "Copy to a new draft" node on a single post, page or product (front end and edit screen) when the setting is on and `Permissions` allows; depends on `Settings`, `Permissions`, `Handler`'s URL.
 - **Data:**
 
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
 | Plugin version (`perfdup_version`) | `wp_options`, autoload no | current version | yes |
+| (v0.3) Settings (`perfdup_settings`): `status` (`draft` or `pending`), `suffix` (text, up to 40 characters, may be empty), `post_types` (list of editable types), `admin_bar` (on or off) | `wp_options`, one array, autoload yes (read on every admin request and on front-end requests of logged-in users only for the admin bar, so it must cost no extra query) | `draft`; ` (Copy)`; all editable types; on | yes |
 
 - **Hooks and REST:** one `admin-post.php` action (`perfdup_duplicate`, GET, nonce `perfdup_duplicate_<id>`, capability per `Permissions`); no REST routes. Filters for developers: `perfdup_skip_meta_keys` (array of keys not copied), `perfdup_copy_title` (the new title), `perfdup_post_copied` (action: new id, original id).
-- **Admin UI:** no screen of its own. The row link only. The editor entry loads its script only on the post editor screen. No empty, loading or settings states.
+- **Admin UI:** v0.1 to v0.2: no screen of its own, the row link only. v0.3 adds the Settings → Duplicate Page screen (F10) and the admin-bar link (F9). The editor entry loads its script only on the post editor screen. No empty, loading or settings states.
 - **(v0.2) Hooks:** bulk and WP-CLI copies run through `Copier`, so the same filters and action fire for each copy; no new hooks.
 - **(v0.2) Admin UI and states:** The bulk entry sits in the existing Bulk Actions menu, with no screen, script or style of its own. Its states: no rows ticked → WordPress's own behaviour, we add nothing; error → WordPress's standard error screen; no permission → the entry is absent. WP-CLI states: no ids → usage; no user → error; per-id failure → warning and non-zero exit.
 - **Component → flows map:**
@@ -203,6 +219,7 @@ Each has a test in §12.
 | Background work | none | none |
 | (v0.2) The posts list with the bulk entry | 0 extra queries per row; one capability check per post type for the menu | a query-count test on a 50-row list |
 | (v0.2) A bulk request of 20 posts | per post, the same budget as the duplicate request; no queries beyond that for the batch except one capability check per post | a test counting queries for 20 posts |
+| (v0.3) Settings | one autoloaded option, no extra query on any request; the admin-bar node adds 0 queries beyond `Permissions` for a user already logged in, and nothing for a visitor | a query-count test on a front-end request, logged in and out |
 | (v0.2) A WP-CLI run | per id, the same as the duplicate request; runs only in WP-CLI, never on a page load | the same test, through the command |
 
 ## 11. Compatibility
@@ -231,6 +248,12 @@ Each has a test in §12.
 | F7, F5 (v0.2) | PHPUnit `BulkMenuTest` | the entry is present only for types the user can create; the list adds 0 queries per row |
 | F7, P3 (v0.2) | PHPUnit `OriginalUntouchedTest` (extended) | originals are identical before and after a bulk run |
 | F7, F1 (v0.2) | Playwright `bulk-duplicate.spec.ts` | tick two rows, apply, see two drafts in the list |
+| F10 (v0.3) | PHPUnit `SettingsTest` | defaults equal today's behaviour; bad status, suffix and types are sanitised; `publish`, `future` and `private` are never accepted; saving needs `manage_options` and a nonce |
+| F10, §6.2 (v0.3) | PHPUnit `CopyStatusTest` | with `pending` set, copies from list, bulk, editor, admin bar and WP-CLI are `pending`, from published, scheduled and private originals alike |
+| F10 (v0.3) | PHPUnit `PostTypesSettingTest` | links show only for chosen types; a forged request for another type creates nothing |
+| F9, §6.4 (v0.3) | PHPUnit `AdminBarTest` | the node shows only for a user who can edit a single post of a chosen type with the setting on; none on archives, for visitors or with the setting off; `FrontEndTest` still shows 0 queries and 0 assets for visitors |
+| F9, F10 (v0.3) | Playwright `settings.spec.ts` | change the suffix and status, save, duplicate from the admin bar, see the new title and status |
+| §14 (v0.3) | PHPUnit `UninstallTest` (extended) | leftover scan finds neither `perfdup_version` nor `perfdup_settings` |
 | F8 (v0.2) | PHPUnit `CliCommandTest` | drafts made with `--user`; no user, bad id and trashed id each create nothing and exit non-zero; `--porcelain` prints only ids |
 
 Edge cases to test: a post with 5,000 meta rows; an empty post; a title with quotes and emoji; a hierarchical page tree (child copied alone keeps its parent); a post whose type has no taxonomies; a custom post type that supports no editor; a trashed original (no link); multisite subsite; two copies in a row (slugs `-2`, `-3`).
@@ -245,7 +268,7 @@ Edge cases to test: a post with 5,000 meta rows; an empty post; a title with quo
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-Install stores `perfdup_version`. Upgrade: no stored data to migrate; the version option is updated when the Plugins screen next loads (not on every admin request: the option is not autoloaded, so reading it would add a query to every admin screen). Deactivate changes nothing and loses nothing. Uninstall deletes `perfdup_version`; copies the plugin made are ordinary posts and stay.
+Install stores `perfdup_version` (v0.3: the settings option is written only when the owner first saves; reads fall back to the defaults). Upgrade: no stored data to migrate; the version option is updated when the Plugins screen next loads (not on every admin request: the option is not autoloaded, so reading it would add a query to every admin screen). Deactivate changes nothing and loses nothing. Uninstall deletes `perfdup_version` and `perfdup_settings`; copies the plugin made are ordinary posts and stay.
 
 ## 15. Open questions
 

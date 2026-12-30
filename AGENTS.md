@@ -40,13 +40,13 @@ Follow the factory's [`RISK.md`](https://github.com/Performant-Web/factory/blob/
 ## Never (in addition to SPEC §6 and STANDARDS.md §1)
 
 - Never overwrite, republish, trash or otherwise write to the original post, its meta or its terms (SPEC §7).
-- Never create a copy with any status except `draft`, whatever the original's status (published, scheduled, private, (SPEC §7).
+- Never create a copy with any status except `draft`, whatever the original's status (published, scheduled, private), unless the owner chose `pending` in the settings; never `publish`, `future` or `private` (SPEC §6.2).
 - Never flush rewrite rules, or change any permalink or permalink setting (SPEC §7).
 - Never load any script, style or markup on the front end; run any code on front-end requests beyond the plugin's own (SPEC §7).
-- Never add an admin notice, an ad, an upsell, an admin-bar item, a dashboard widget or an activation redirect (SPEC §7).
+- Never add an admin notice (the requirements notice of #77 is the one allowed), an ad, an upsell, a dashboard widget or an activation redirect; the admin-bar "Copy to a new draft" link is allowed (SPEC §6, DECISIONS row 136).
 - Never copy edit locks or WooCommerce SKUs; leave a copy with the same SKU as the original (SPEC §7).
 - Never create a copy for a user who cannot edit the original or cannot create posts of that type, or for a request (SPEC §7).
-- Never store any option except a version; make any outside request (SPEC §7).
+- Never store any option except the version and the settings (`perfdup_settings`, SPEC §9); make any outside request (SPEC §7).
 - Never send data off the site for us. No telemetry, opt-in or not (factory#339). Support context comes from the Copy diagnostics block the user pastes.
 - Never push to `main`, add `lead-approved` or `mike-approved` yourself, or change CI to make a failing test pass.
 

@@ -8,4 +8,6 @@
 
 **v0.2 build order:** after the v0.1 milestones, `BulkAction` (F7) with `BulkActionTest`, `BulkMenuTest`, the extended `OriginalUntouchedTest` and `bulk-duplicate.spec.ts`; then `CliCommand` (F8) with `CliCommandTest`. Both reuse `Permissions` and `Copier` and change neither. The v0.1 Must never tests (SPEC §6) are extended in the same PR as each component. SPEC §15 items 5 and 6 are resolved inside those issues.
 
+**v0.3** (DECISIONS row 136): the settings page (copy status, title suffix, post types, admin-bar link) and the admin-bar "Copy to a new draft" link (SPEC §4, §7, F9, F10). The first release (0.1.0) is not held up. Build order: `Settings` with `SettingsTest`, then `Copier` reads status and suffix (`CopyStatusTest`), then the post-type filter in `RowAction`, `BulkAction` and `EditorMenu` (`PostTypesSettingTest`), then `AdminBar` (`AdminBarTest`), then `settings.spec.ts`, the extended `UninstallTest`, and SPEC and readme updates. The planner files the build issues once this SPEC change merges.
+
 **Next:** feedback from the first users, then the Pro candidates in SPEC §7 (in the Pro repo, once v0.1 ships).
