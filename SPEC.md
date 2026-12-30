@@ -13,7 +13,7 @@
 
 ## 1. One-liner
 
-Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices and changes nothing else.
+Copy a post, page or product as a draft in one click. Nothing on your front end, no notices unless your site can't run it, nothing else changed.
 
 ## 2. The problem and who has it
 
@@ -34,7 +34,7 @@ Titles of one-star reviews, first page, read 2026-12-25 (bodies not read; see §
 | P1 | "Messed up my permalinks" | [reviews](https://wordpress.org/support/plugin/duplicate-page/reviews/?filter=1) | We never flush rewrite rules or touch permalink settings |
 | P2 | "Slows down my entire website"; "Duped pages extremely slow to load" | same | No front-end code, no assets, no queries on page loads |
 | P3 | "Duplicate Post Draft made Original Published Post 404 Error"; "Lost pages" | [reviews](https://wordpress.org/support/plugin/duplicate-post/reviews/?filter=1) | The original is never written to; the copy is always a new draft |
-| P4 | "Adds bloating undismissable notices"; "Annoying ads"; "Incessant admin notifications" | same | No notices, no ads, no upsells; the only admin-bar item is a plain tool link for the post being edited (v0.3, F9), never promotion |
+| P4 | "Adds bloating undismissable notices"; "Annoying ads"; "Incessant admin notifications" | same | No notices (except the one saying the site can't run the plugin), no ads, no upsells; the only admin-bar item is a plain tool link for the post being edited (v0.3, F9), never promotion |
 | P5 | "Changed Formatting and Page Settings" | first link | Content, excerpt, taxonomies, meta, template and parent are copied exactly |
 | P6 | "Unable to delete plugin" | first link | Uninstall removes our options (the version and the settings, v0.3); nothing else was stored |
 
@@ -83,7 +83,7 @@ Each has a test in §12.
 2. Create a copy with any status except `draft`, whatever the original's status (published, scheduled, private, pending). From v0.3 the owner may choose `pending` in the settings (F10); the default stays `draft`, and no setting allows `publish`, `future` or `private`.
 3. Flush rewrite rules, or change any permalink or permalink setting.
 4. Load any script, style or markup on the front end; run any code on front-end requests beyond the plugin's own file loading. The one exception (v0.3, F9): for a logged-in user who can edit the post being viewed, one admin-bar node on a single post, page or product, with no script or style of our own.
-5. Add an admin notice, an ad, an upsell, a dashboard widget or an activation redirect. The one allowed notice is the requirements notice decided in #77. The admin-bar "Copy to a new draft" link (v0.3, F9) is a tool link, not promotion, and is allowed.
+5. Add an admin notice, an ad, an upsell, a dashboard widget or an activation redirect. The one allowed notice is the requirements notice decided in #77: an error on the Plugins screen when the site's PHP or WordPress is below the minimum, so the plugin can't run. The admin-bar "Copy to a new draft" link (v0.3, F9) is a tool link, not promotion, and is allowed.
 6. Copy edit locks or WooCommerce SKUs; leave a copy with the same SKU as the original.
 7. Create a copy for a user who cannot edit the original or cannot create posts of that type, or for a request without a valid nonce.
 8. Store any option except the version and the v0.3 settings (`perfdup_settings`, F10); make any outside request.
@@ -238,7 +238,7 @@ Each has a test in §12.
 | P1, F6 | PHPUnit `FlushTest` | `flush_rewrite_rules` is never called and the rewrite option is unchanged after a copy |
 | P2, F6 | PHPUnit `FrontEndTest`; budget job | 0 extra queries and 0 enqueued assets on a front-end request |
 | P3, F1 | PHPUnit `OriginalUntouchedTest` | original's row and meta are identical before and after, for published, scheduled and private originals |
-| P4, §6.5 | PHPUnit `NoticesTest`; Playwright smoke | no `admin_notices` callback registered by us; activation causes no redirect |
+| P4, §6.5 | PHPUnit `NoticesTest`; Playwright smoke | no `admin_notices` callback registered by us when requirements are met; when unmet, only the Plugins-screen error; activation causes no redirect |
 | P5, F3 | PHPUnit `MetaCopyTest` | serialized, JSON-with-backslash and large values are equal after copy; skip list honoured |
 | P6, §14 | PHPUnit `UninstallTest` | leftover scan finds nothing after uninstall |
 | F1, F5 | PHPUnit `HandlerTest` | no nonce, wrong nonce, no capability and wrong type each create nothing |
