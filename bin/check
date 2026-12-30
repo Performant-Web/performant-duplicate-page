@@ -291,8 +291,8 @@ rm -rf /tmp/perfcron-e2e && mkdir -p /tmp/perfcron-e2e && chown www-data /tmp/pe
 
 # SPEC §10's first budget, the part wp profile can measure: a front-end page
 # load makes no more queries with the plugin active than without it. Measured
-# with `wp profile stage` (all stages' queries), twice each way after a warm-up
-# load, taking the lower count. Our plugin is re-activated however it ends.
+# with `wp profile stage` (all stages' queries), twice each way (three times with WooCommerce,
+# whose own queries vary) after a warm-up load, taking the lowest count. Our plugin is re-activated however it ends.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -324,7 +324,11 @@ check_budget() {
 		# Stage rows go to the log (stderr); the sum goes to stdout for the caller.
 		queries() { f=$(mktemp); w profile stage --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=stage,query_count --format=csv >"$f"; cat "$f" >&2; awk -F, "NR > 1 { s += \$2 } END { print s + 0 }" "$f"; rm -f "$f"; }
 		hooks() { w profile hook --all --spotlight --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"'; }
-		lower() { a=$(queries); b=$(queries); [ "$a" -le "$b" ] && echo "$a" || echo "$b"; }
+		# WooCommerce varies by a query or two from run to run (its Coming Soon
+		# handler, Packages::on_init), so with it active take the minimum of three
+		# loads per state; the plain leg is stable and keeps two (#100).
+		n=2; w plugin is-active woocommerce $net >/dev/null 2>&1 && n=3
+		lower() { m=$(queries); i=1; while [ $i -lt $n ]; do c=$(queries); [ "$c" -lt "$m" ] && m=$c; i=$((i+1)); done; echo "$m"; }
 		settle
 		queries >/dev/null 2>&1
 		on=$(lower)
