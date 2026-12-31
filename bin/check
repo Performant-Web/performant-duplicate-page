@@ -311,6 +311,7 @@ check_budget() {
 	step budget budget.log "$WP_FN
 "'set -e
 		w() { wp_in_stack "$@"; }
+		skip=""
 		net=""; [ "$(w eval "echo is_multisite() ? 1 : 0;")" = 1 ] && net=--network
 		# The flag as it was, so the EXIT trap can put it back (or remove it).
 		opt=action_scheduler_migration_status
@@ -322,8 +323,8 @@ check_budget() {
 		# and the same pending actions (document-library#208).
 		settle() { w option update $opt complete >/dev/null; w cron event run --due-now >/dev/null 2>&1 || true; }
 		# Stage rows go to the log (stderr); the sum goes to stdout for the caller.
-		queries() { f=$(mktemp); w profile stage --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=stage,query_count --format=csv >"$f"; cat "$f" >&2; awk -F, "NR > 1 { s += \$2 } END { print s + 0 }" "$f"; rm -f "$f"; }
-		hooks() { w profile hook --all --spotlight --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"'; }
+		queries() { f=$(mktemp); w profile stage $skip --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"' --fields=stage,query_count --format=csv >"$f"; cat "$f" >&2; awk -F, "NR > 1 { s += \$2 } END { print s + 0 }" "$f"; rm -f "$f"; }
+		hooks() { w profile hook --all --spotlight $skip --exec='"'"'define( "DISABLE_WP_CRON", true );'"'"'; }
 		# WooCommerce varies by a query or two from run to run (its Coming Soon
 		# handler, Packages::on_init), so with it active take the minimum of three
 		# loads per state; the plain leg is stable and keeps two (#100).
@@ -333,7 +334,10 @@ check_budget() {
 		queries >/dev/null 2>&1
 		on=$(lower)
 		hooks
-		w plugin deactivate performant-duplicate-page $net --skip-plugins=action-scheduler --quiet
+		# Inactive = not loaded, not deactivated: deactivating changes the
+		# active_plugins row, and WooCommerce reacts to that with one more query
+		# on later loads (#100). Skipping the load keeps both sides the same state.
+		skip=--skip-plugins=performant-duplicate-page
 		settle
 		queries >/dev/null 2>&1
 		off=$(lower)
