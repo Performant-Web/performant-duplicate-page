@@ -37,7 +37,7 @@ final class BulkAction {
 		}
 
 		$type = get_post_type_object( self::list_type() );
-		if ( null === $type || ! $type->public || ! $type->show_ui || ! current_user_can( $type->cap->create_posts ) ) {
+		if ( null === $type || ! $type->public || ! $type->show_ui || ! Settings::allows_type( $type->name ) || ! current_user_can( $type->cap->create_posts ) ) {
 			return $actions;
 		}
 

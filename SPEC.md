@@ -187,7 +187,7 @@ Each has a test in §12.
 | Setting / stored data | Where stored | Default | Removed on uninstall? |
 | --- | --- | --- | --- |
 | Plugin version (`perfdup_version`) | `wp_options`, autoload no | current version | yes |
-| (v0.3) Settings (`perfdup_settings`): `status` (`draft` or `pending`), `suffix` (text, up to 40 characters, may be empty), `post_types` (list of editable types), `admin_bar` (on or off) | `wp_options`, one array, autoload yes (read on every admin request and on front-end requests of logged-in users only for the admin bar, so it must cost no extra query) | `draft`; ` (Copy)`; all editable types; on | yes |
+| (v0.3) Settings (`perfdup_settings`): `status` (`draft` or `pending`), `suffix` (text, up to 40 characters, may be empty), `post_types` (list of editable types), `admin_bar` (on or off) | `wp_options`, one array, autoload yes; written only when the owner first saves Settings (§14) (read on every admin request and on front-end requests of logged-in users only for the admin bar, so it must cost no extra query) | `draft`; ` (Copy)`; all editable types; on | yes |
 
 - **Hooks and REST:** one `admin-post.php` action (`perfdup_duplicate`, GET, nonce `perfdup_duplicate_<id>`, capability per `Permissions`); no REST routes. Filters for developers: `perfdup_skip_meta_keys` (array of keys not copied), `perfdup_copy_title` (the new title), `perfdup_post_copied` (action: new id, original id).
 - **Admin UI:** v0.1 to v0.2: no screen of its own, the row link only. v0.3 adds the Settings → Duplicate Page screen (F10) and the admin-bar link (F9). The editor entry loads its script only on the post editor screen. No empty, loading or settings states.
@@ -254,6 +254,7 @@ Each has a test in §12.
 | F9, §6.4 (v0.3) | PHPUnit `AdminBarTest` | the node shows only for a user who can edit a single post of a chosen type with the setting on; none on archives, for visitors or with the setting off; `FrontEndTest` still shows 0 queries and 0 assets for visitors |
 | F9, F10 (v0.3) | Playwright `settings.spec.ts` | change the suffix and status, save, duplicate from the admin bar, see the new title and status |
 | §14 (v0.3) | PHPUnit `UninstallTest` (extended) | leftover scan finds neither `perfdup_version` nor `perfdup_settings` |
+| §14, §10 (v0.3) | PHPUnit `SettingsTest` | a request with nothing saved runs no query for the settings; saving writes `perfdup_settings`, autoloaded, and a later save overwrites it |
 | F8 (v0.2) | PHPUnit `CliCommandTest` | drafts made with `--user`; no user, bad id and trashed id each create nothing and exit non-zero; `--porcelain` prints only ids |
 
 Edge cases to test: a post with 5,000 meta rows; an empty post; a title with quotes and emoji; a hierarchical page tree (child copied alone keeps its parent); a post whose type has no taxonomies; a custom post type that supports no editor; a trashed original (no link); multisite subsite; two copies in a row (slugs `-2`, `-3`).
@@ -268,7 +269,7 @@ Edge cases to test: a post with 5,000 meta rows; an empty post; a title with quo
 
 ## 14. Install, upgrade, deactivate, uninstall
 
-Install stores `perfdup_version` (v0.3: the settings option is written only when the owner first saves; reads fall back to the defaults). Upgrade: no stored data to migrate; the version option is updated when the Plugins screen next loads (not on every admin request: the option is not autoloaded, so reading it would add a query to every admin screen). Deactivate changes nothing and loses nothing. Uninstall deletes `perfdup_version` and `perfdup_settings`; copies the plugin made are ordinary posts and stay.
+Install stores `perfdup_version` on activation (every site when network-activated), as before. From v0.3, `perfdup_settings` is written only when the owner first saves Settings, autoloaded; nothing writes the defaults, and a missing option means the defaults. Reads come from the autoloaded set WordPress has already loaded (`wp_load_alloptions()`), so a missing option costs no query either (§10), on every site, upgraded sites and new subsites included. Saving later overwrites the option. Upgrade: no stored data to migrate; the version option is updated when the Plugins screen next loads (not on every admin request: the option is not autoloaded, so reading it would add a query to every admin screen). Deactivate changes nothing and loses nothing. Uninstall deletes `perfdup_version` and `perfdup_settings`; copies the plugin made are ordinary posts and stay.
 
 ## 15. Open questions
 

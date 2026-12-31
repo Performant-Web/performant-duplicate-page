@@ -17,7 +17,7 @@ use WP_Post;
 final class Copier {
 
 	/**
-	 * Copy a post as a draft.
+	 * Copy a post as a draft, or as pending when the owner chose it in Settings.
 	 *
 	 * @param WP_Post $original The saved original.
 	 * @return int|WP_Error New post id, or the error; a failed copy leaves no post behind.
@@ -46,7 +46,7 @@ final class Copier {
 	private static function postarr( WP_Post $original ): array {
 		$postarr = array(
 			'post_type'             => $original->post_type,
-			'post_status'           => 'draft',
+			'post_status'           => self::status(),
 			'post_author'           => get_current_user_id(),
 			'post_title'            => self::title( $original ),
 			'post_content'          => $original->post_content,
@@ -68,14 +68,31 @@ final class Copier {
 	}
 
 	/**
-	 * The copy's title, as changed by the developer filter.
+	 * The copy's status: draft, or pending when the owner chose it. Anything else is a draft (SPEC §6.2).
+	 *
+	 * @return string
+	 */
+	private static function status(): string {
+		$status = Settings::status();
+
+		return in_array( $status, array( 'draft', 'pending' ), true ) ? $status : 'draft';
+	}
+
+	/**
+	 * The copy's title, as changed by the developer filter. Until the owner saves settings, the translated
+	 * " (Copy)" text is kept, so existing translations still apply.
 	 *
 	 * @param WP_Post $original The original.
 	 * @return string
 	 */
 	private static function title( WP_Post $original ): string {
-		/* translators: %s: the original post's title. */
-		$title = sprintf( __( '%s (Copy)', 'performant-duplicate-page' ), $original->post_title );
+		if ( Settings::is_saved() ) {
+			$suffix = Settings::suffix();
+			$title  = '' === $suffix ? $original->post_title : $original->post_title . ' ' . $suffix;
+		} else {
+			/* translators: %s: the original post's title. */
+			$title = sprintf( __( '%s (Copy)', 'performant-duplicate-page' ), $original->post_title );
+		}
 		$title = apply_filters( 'perfdup_copy_title', $title, $original );
 
 		return is_string( $title ) ? $title : '';
