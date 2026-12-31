@@ -58,7 +58,7 @@ final class Settings {
 	 * @return array<string, mixed>
 	 */
 	public static function get(): array {
-		$raw = get_option( self::OPTION, array() );
+		$raw = self::stored();
 		if ( null !== self::$merged && $raw === self::$raw ) {
 			return self::$merged;
 		}
@@ -85,7 +85,20 @@ final class Settings {
 	 * @return bool
 	 */
 	public static function is_saved(): bool {
-		return false !== get_option( self::OPTION, false );
+		return false !== self::stored();
+	}
+
+	/**
+	 * The stored option, or false when the owner never saved. Read from the autoloaded set WordPress has already
+	 * loaded, because get_option() runs a query for an option that does not exist when there is no object cache
+	 * (SPEC §10: no extra query). The option is autoloaded when saved.
+	 *
+	 * @return mixed
+	 */
+	private static function stored() {
+		$all = wp_load_alloptions();
+
+		return isset( $all[ self::OPTION ] ) ? maybe_unserialize( $all[ self::OPTION ] ) : false;
 	}
 
 	/**
