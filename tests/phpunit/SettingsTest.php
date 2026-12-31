@@ -108,4 +108,23 @@ class SettingsTest extends WP_UnitTestCase {
 		Settings::status();
 		$this->assertSame( $start, $wpdb->num_queries );
 	}
+
+	public function test_reading_unsaved_settings_adds_no_query() {
+		global $wpdb;
+		delete_option( Settings::OPTION );
+		wp_load_alloptions( true );
+		wp_cache_delete( 'notoptions', 'options' );
+		$start = $wpdb->num_queries;
+		Settings::status();
+		Settings::allows_type( 'post' );
+		Settings::admin_bar();
+		Settings::is_saved();
+		$this->assertSame( $start, $wpdb->num_queries, 'a missing option must not cost a query on a request without an object cache' );
+	}
+
+	public function test_is_saved_follows_the_stored_option() {
+		$this->assertFalse( Settings::is_saved() );
+		update_option( Settings::OPTION, array( 'status' => 'pending' ) );
+		$this->assertTrue( Settings::is_saved() );
+	}
 }
