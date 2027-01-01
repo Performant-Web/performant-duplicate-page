@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Performant Duplicate Page
- * Description:       Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices and changes nothing else.
+ * Description:       Copy a post, page or product as a draft in one click. Nothing on your front end, no notices unless your site can't run it, nothing else changed.
  * Version:           0.1.0
  * Requires at least: 6.8
  * Requires PHP:      8.0

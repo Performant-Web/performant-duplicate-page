@@ -8,7 +8,7 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Copy a post, page or product as a draft in one click. It loads nothing on your site's front end, shows no notices and changes nothing else.
+Copy a post, page or product as a draft in one click. Nothing on your front end, no notices unless your site can't run it, nothing else changed.
 
 == Description ==
 
