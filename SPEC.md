@@ -208,6 +208,12 @@ Each has a test in §12.
 | `src/Plugin.php`, `src/Uninstall.php` | F6 | administrator |
 | `src/BulkAction.php` (v0.2) | F7, F5 | administrator, editor, author |
 | `src/CliCommand.php` (v0.2) | F8 | administrator (a WP-CLI user) |
+| `src/Settings.php` (v0.3) | F10 | administrator |
+| `src/AdminBar.php` (v0.3) | F9 | administrator, editor, author |
+| `src/Requirements.php` | none (the requirements notice, #77) | every user who can see the Plugins screen |
+| `src/Autoloader.php` | none (loads the classes above) | none |
+
+- **(v0.3) Decisions written in:** the stored `post_types` list is left out when every editable type is ticked, so "all" includes types registered later (#102); the suffix is trimmed, and the title joins it with one space (#102); `Permissions::can_duplicate()` is the one post-type check, and WP-CLI follows it with the reason "its post type is not enabled in Settings → Duplicate Page" (#104); the admin-bar node is top level, after "Edit", and hooks only `admin_bar_menu` (#105).
 
 ## 10. Performance budget
 
