@@ -292,7 +292,8 @@ rm -rf /tmp/perfcron-e2e && mkdir -p /tmp/perfcron-e2e && chown www-data /tmp/pe
 # SPEC §10's first budget, the part wp profile can measure: a front-end page
 # load makes no more queries with the plugin active than without it. Measured
 # with `wp profile stage` (all stages' queries), twice each way (three times with WooCommerce,
-# whose own queries vary) after a warm-up load, taking the lowest count. Our plugin is re-activated however it ends.
+# whose own queries vary) after a warm-up load, taking the lowest count. The
+# inactive side skips our plugin's load (--skip-plugins) rather than deactivating it.
 check_budget() {
 	local line
 	# shellcheck disable=SC2016 # expands inside the stack
@@ -303,10 +304,11 @@ check_budget() {
 	fi
 	# WP-Cron's spawn (a due event, the doing_cron lock) is core's work, not the
 	# plugin's, so it is held off in both states. Action Scheduler (a dev-stack
-	# plugin) deletes its migration flag on any plugin's deactivation, which adds
-	# 8 queries to every later load until its migration action runs again (#229).
-	# So our plugin is deactivated with Action Scheduler not loaded, and both
-	# states see the same flag. Kept out of the script below.
+	# plugin) re-runs its migration whenever its flag is missing, which adds
+	# queries to a load (#229). Our plugin is no longer deactivated, so nothing
+	# here deletes the flag; settle() stays because it runs any migration that is
+	# due and marks the flag complete before each side, so a migration due between
+	# the two sides can't make them differ (document-library#208). Kept out of the script below.
 	# shellcheck disable=SC2016 # expands inside the stack
 	step budget budget.log "$WP_FN
 "'set -e
@@ -317,6 +319,7 @@ check_budget() {
 		opt=action_scheduler_migration_status
 		had=0; prev=""
 		prev=$(w option get $opt 2>/dev/null) && had=1
+		# Safety net only: nothing is deactivated now, so re-activating is a no-op.
 		restore() { if [ $had = 1 ]; then w option update $opt "$prev" >/dev/null; else w option delete $opt >/dev/null 2>&1; fi; w plugin activate performant-duplicate-page $net --quiet; }
 		trap restore EXIT
 		# Settle the migration before each side, so both measure the same flag
