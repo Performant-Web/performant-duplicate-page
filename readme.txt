@@ -56,6 +56,35 @@ Yes. Run `wp perfdup duplicate <id>... --user=<id|login>`. The `--user` flag is 
 
 If an id cannot be copied, for example because it does not exist, is in the trash, or its post type is not enabled in Settings → Duplicate Page, the command prints a warning for that id and exits with a non-zero status. The other ids are still copied.
 
+= Who can duplicate a post? =
+
+Anyone who can edit the original post and can create posts of its type. Other users do not see the link, and a direct request from them is refused.
+
+= Does duplicating change the original or my permalinks? =
+
+No. The original, its meta and its terms are only read. Nothing is published, no rewrite rules are flushed and no permalink or permalink setting changes.
+
+= What does the WooCommerce copy include? =
+
+A draft product with the original's data and an empty SKU. Variations are not copied, so the copy has none. The original keeps its SKU and variations.
+
+= Which page builders were tested? =
+
+The block editor, and Elementor's stored layout (`_elementor_data`), which is copied exactly as stored; that is covered by an automated test. It was not tested with Elementor itself running. Builders that keep layouts in their own tables are not copied.
+
+= What do the error messages mean? =
+
+* "Sorry, you are not allowed to duplicate this item." You cannot edit the original, or cannot create posts of its type.
+* "That item no longer exists." The post was deleted, or the id in the link is wrong.
+* "The link you followed has expired." WordPress's own message: the link's security check failed or is old. Go back to the list, reload it and click Duplicate again.
+* "The copy could not be created." WordPress could not save the new post, for example because the database refused the write. Nothing was changed on the original.
+
+= For developers =
+
+* `perfdup_skip_meta_keys` (filter): the meta keys that are not copied.
+* `perfdup_copy_title` (filter): the title given to the copy.
+* `perfdup_post_copied` (action): runs after a copy is made, with the new and original post ids.
+
 == Changelog ==
 
 = 0.3.0 =
